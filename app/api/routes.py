@@ -339,10 +339,31 @@ def runs(limit: int = Query(30, ge=1, le=200), db: Session = Depends(get_db)):
     return [run_dict(r) for r in queries.last_runs(db, limit)]
 
 
-@router.post("/runs", tags=["runs"], status_code=202, dependencies=[Depends(require_admin)])
-def trigger_run():
-    started = jobs.start_background_cycle(trigger="manual")
-    if not started:
+@router.post("/runs", tags=["runs"], status_code=202)
+def trigger_run(db: Session = Depends(get_db)):
+    """Start a scrape now. Open to everyone (no token); limited to one run at a time and a cooldown."""
+    settings = get_settings()
+    if jobs.is_running() or db.scalar(select(ScrapeRun.id).where(ScrapeRun.status == "running").limit(1)):
+        raise HTTPException(409, "یک بروزرسانی در حال اجراست")
+    last = db.scalar(
+        select(ScrapeRun.started_at)
+        .where(
+            ScrapeRun.status.in_(("success", "partial")),
+            ScrapeRun.trigger.not_in(("recompute", "settings")),
+        )
+        .order_by(ScrapeRun.id.desc())
+        .limit(1)
+    )
+    if last is not None:
+        wait = last + timedelta(minutes=settings.manual_run_cooldown_minutes) - utcnow()
+        if wait.total_seconds() > 0:
+            minutes = max(1, round(wait.total_seconds() / 60))
+            raise HTTPException(
+                429,
+                f"قیمت‌ها به‌تازگی بروزرسانی شده‌اند؛ {minutes} دقیقه دیگر دوباره امتحان کنید. "
+                f"(بروزرسانی خودکار هر {settings.scrape_interval_minutes // 60} ساعت انجام می‌شود)",
+            )
+    if not jobs.start_background_cycle(trigger="manual"):
         raise HTTPException(409, "یک بروزرسانی در حال اجراست")
     return {"started": True}
 

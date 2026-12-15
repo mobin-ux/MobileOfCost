@@ -121,10 +121,7 @@ async function triggerRun() {
     await API.post("/api/runs");
     toast("بروزرسانی شروع شد. چند دقیقه طول می‌کشد.");
   } catch (e) {
-    if (e.status === 401) {
-      const token = prompt("توکن مدیریت (POM_ADMIN_TOKEN) را وارد کنید:");
-      if (token) { localStorage.setItem("pom_admin_token", token); return triggerRun(); }
-    } else toast(e.message, true);
+    toast(e.message, true);
   }
   refreshStatus();
 }

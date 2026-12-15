@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     scrape_interval_minutes: int = 120
     run_on_startup: bool = True
     stale_run_minutes: int = 180
+    # «update now» needs no token; this cooldown stops visitors from hammering Divar (→ 429 bans)
+    manual_run_cooldown_minutes: int = 15
 
     # ── Data ──
     stats_window_hours: int = 8  # listings seen within this window count as "active"
