@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "priceofmobile",
+      "runtimeExecutable": "uv",
+      "runtimeArgs": ["run", "python", "-m", "app.cli", "serve", "--port", "8000", "--no-scheduler"],
+      "port": 8000
+    }
+  ]
+}

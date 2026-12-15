@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}فرصت‌های خرید{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>فرصت‌های خرید</h1>
+    <p>آگهی‌های معتبری که قیمتشان زیر «حداکثر قیمت خرید مغازه» برای همان مدل/حافظه/وضعیت/بازار است — مرتب بر اساس فاصله از میانه بازار.</p>
+  </div>
+</div>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>مدل</th><th>حافظه</th><th>وضعیت</th><th>قیمت آگهی</th><th>میانه بازار</th><th>زیر بازار</th>
+        <th>حداکثر خرید</th><th>سود بالقوه*</th><th>باتری</th><th>رجیستر</th><th>عنوان</th><th>دیده شده</th>
+      </tr></thead>
+      <tbody id="rows"><tr><td colspan="12" class="skeleton">در حال بارگذاری…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<p class="small faint">* سود بالقوه = قیمت فروش متوسط مغازه − قیمت آگهی. قبل از خرید حتماً دستگاه را با <a href="/calculator">ماشین‌حساب</a> و چک‌لیست تست کنید؛ قیمت‌های خیلی پایین ممکن است کلاهبرداری باشند.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+"use strict";
+(async () => {
+  try {
+    const [deals, catalog] = await Promise.all([API.get("/api/deals?limit=200"), getCatalog(), getMeta()]);
+    const names = Object.fromEntries(catalog.map((m) => [m.key, m]));
+    const rows = deals.map((d) => h("tr", {},
+      h("td", {}, h("a", { href: "/model/" + d.model_key }, names[d.model_key]?.name || d.model_key)),
+      h("td", {}, fmt.gb(d.storage_gb)),
+      h("td", {}, label("conditions", d.condition)),
+      h("td", { class: "n" }, h("b", {}, fmt.num(d.price))),
+      h("td", { class: "n" }, fmt.num(d.market_median)),
+      h("td", {}, h("span", { class: "chg down" }, fmt.pct(d.discount))),
+      h("td", { class: "n" }, fmt.num(d.buy_high)),
+      h("td", { class: "n", style: "color:var(--sell);font-weight:700" }, fmt.num(d.potential_profit)),
+      h("td", { class: "n" }, d.battery_health ? fmt.num(d.battery_health) + "٪" : "—"),
+      h("td", {}, d.registered === false ? h("span", { class: "badge bad" }, "نشده") : d.registered ? h("span", { class: "badge ok" }, "شده") : "—"),
+      h("td", { class: "title-cell" }, h("a", { href: d.url, target: "_blank", rel: "noopener" }, d.title),
+        ...(d.flags || []).map((f) => h("span", { class: "badge flag" }, label("flags", f)))),
+      h("td", { class: "small muted" }, fmt.ago(d.first_seen_at)),
+    ));
+    document.getElementById("rows").replaceChildren(...(rows.length ? rows :
+      [h("tr", {}, h("td", { colspan: 12, class: "skeleton" }, "در حال حاضر فرصتی زیر قیمت خرید مغازه پیدا نشد."))]));
+  } catch (e) { toast(e.message, true); }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}قیمت روز آیفون{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>قیمت روز آیفون در دیوار <span class="pill" id="scope-pill" style="font-size:13px;vertical-align:middle"></span></h1>
+    <p>سه سطح قیمت فروش و خرید مغازه برای هر مدل، حافظه، وضعیت و نسخه — قیمت‌ها به <b>میلیون تومان</b></p>
+  </div>
+  <div class="actions">
+    <a class="btn" id="csv" href="/api/export/prices.csv">⬇ خروجی اکسل (CSV)</a>
+    <button class="btn primary" data-action="run">⟳ بروزرسانی الان</button>
+  </div>
+</div>
+
+<div class="grid kpis">
+  <div class="card kpi"><div class="label">آگهی‌های فعال بررسی‌شده</div><div class="value" id="k-active">—</div><div class="sub">در بازه آماری فعلی</div></div>
+  <div class="card kpi"><div class="label">آگهی معتبر (مبنای قیمت)</div><div class="value" id="k-valid">—</div><div class="sub" id="k-valid-sub"></div></div>
+  <div class="card kpi"><div class="label">حذف‌شده (فیک، اقساطی، خارج از رده…)</div><div class="value" id="k-excluded">—</div><div class="sub"><a href="#" id="toggle-reasons">مشاهده دلایل</a></div></div>
+  <div class="card kpi"><div class="label">زمان محاسبه قیمت‌ها</div><div class="value small" id="k-time" style="font-size:16px">—</div><div class="sub" id="k-ago"></div></div>
+</div>
+<div class="card hidden" id="reasons-card" style="margin-bottom:20px"><div class="reasons" id="reasons"></div></div>
+
+<div class="toolbar">
+  <div class="seg" id="cond-seg">
+    <button data-v="like_new" class="on">در حد نو</button>
+    <button data-v="new">نو / آکبند</button>
+    <button data-v="used">کارکرده</button>
+    <button data-v="all">همه</button>
+  </div>
+  <select id="variant" aria-label="نسخه"></select>
+  <input type="search" id="q" placeholder="جستجوی مدل… (مثلاً 15 pro)" style="width:220px">
+  <label class="small muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="only-data" checked> فقط مدل‌های دارای داده</label>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="price-table">
+      <thead>
+        <tr>
+          <th rowspan="2">مدل / حافظه</th>
+          <th rowspan="2">نمونه</th>
+          <th colspan="3" class="grp sell">قیمت فروش مغازه</th>
+          <th colspan="3" class="grp buy">قیمت خرید مغازه</th>
+          <th rowspan="2">تغییر ۲۴س</th>
+          <th rowspan="2">اطمینان</th>
+        </tr>
+        <tr>
+          <th class="sell">کمترین</th><th class="sell">متوسط</th><th class="sell">دست بالا</th>
+          <th class="buy">کمترین</th><th class="buy">متوسط</th><th class="buy">دست بالا</th>
+        </tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="10" class="skeleton">در حال بارگذاری…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+<p class="small faint">قیمت فروش = قیمت آگهی‌های معتبر دیوار (صدک ۱۵ / میانه / صدک ۸۵) · قیمت خرید = قیمت بازار منهای تخفیف معامله و حاشیه سود مغازه (قابل تنظیم در config/pricing.yaml) · آگهی‌های اقساطی، کپی، چندمدلی، خریدار، قیمت فیک و پرت حذف شده‌اند.</p>
+{% endblock %}
+{% block scripts %}<script src="/static/js/dashboard.js?v={{ version }}"></script>{% endblock %}

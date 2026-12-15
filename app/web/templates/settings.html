@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}تنظیمات{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>تنظیمات بازه آگهی‌ها</h1>
+    <p>کدام آگهی‌های دیوار مبنای قیمت‌گذاری باشند. با ذخیره، قیمت‌ها فوراً از روی آگهی‌های ذخیره‌شده دوباره محاسبه می‌شوند.</p>
+  </div>
+  <div class="actions">
+    <button class="btn" id="restore">بازگشت به پیش‌فرض</button>
+    <button class="btn primary" id="save">💾 ذخیره و محاسبه مجدد</button>
+  </div>
+</div>
+
+<div class="card card-pad" style="margin-bottom:16px">
+  <h2>محدوده</h2>
+  <div class="settings-grid" style="margin-top:12px">
+    <label class="field">شهر
+      <input id="city" disabled>
+      <span class="hint">با متغیر <code>POM_CITY_IDS</code> تعیین می‌شود. آگهی‌هایی که از شهر دیگری ارسال می‌شوند حذف می‌شوند.</span>
+    </label>
+    <label class="field">سن آگهی (روز)
+      <input type="number" id="age" min="0.5" max="60" step="0.5">
+      <span class="hint">فقط آگهی‌هایی که در این بازه منتشر شده‌اند در قیمت‌گذاری می‌آیند (بر اساس تاریخ «انتشار آگهی» دیوار).</span>
+      <div class="presets" id="age-presets"></div>
+    </label>
+    <label class="field">حداقل قیمت کلی (میلیون تومان)
+      <input type="number" id="pmin" min="0" step="1" placeholder="بدون محدودیت">
+      <span class="hint">آگهی‌های ارزان‌تر کنار گذاشته می‌شوند (مثلاً قیمت‌های «۱ تومان» و «توافقی»).</span>
+    </label>
+    <label class="field">حداکثر قیمت کلی (میلیون تومان)
+      <input type="number" id="pmax" min="0" step="1" placeholder="بدون محدودیت">
+    </label>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>بازه قیمت هر مدل <span class="small muted">(اختیاری — اگر پر شود به‌جای بازه کلی استفاده می‌شود)</span></h2>
+  </div>
+  <div class="table-wrap">
+    <table class="mp-table">
+      <thead><tr><th>مدل</th><th>حداقل (میلیون)</th><th>حداکثر (میلیون)</th><th>میانه فعلی بازار</th><th>بازه فعال</th></tr></thead>
+      <tbody id="mp-rows"></tbody>
+    </table>
+  </div>
+</div>
+<p class="small muted" style="margin-top:12px">
+  جدا از این بازه‌ها، سیستم همچنان قیمت‌های غیرواقعی را به‌صورت خودکار حذف می‌کند (فیلتر نسبت به میانه و Modified Z-Score).
+  بازه‌های دستی برای وقتی است که بخواهید مرز را خودتان سخت‌گیرانه‌تر کنید.
+</p>
+{% endblock %}
+{% block scripts %}
+<script src="/static/js/settings.js?v={{ version }}"></script>
+{% endblock %}

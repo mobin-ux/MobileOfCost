@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# کاتالوگ مدل‌های آیفون (از iPhone X تا iPhone 18 Pro Max)
+#
+#  key         : شناسه یکتا (در API و آدرس صفحات استفاده می‌شود)
+#  code        : [شماره، نسخه] برای تشخیص مدل از عنوان آگهی
+#  divar_slug  : مقدار فیلتر «برند و مدل» در دیوار. null = هنوز در دیوار دسته ندارد
+#                (به محض اضافه شدن در دیوار، فقط همین مقدار را پر کنید)
+#  storages    : حافظه‌های رسمی (گیگابایت). آگهی با حافظه خارج از این لیست حذف می‌شود.
+#  esim_only_us: نسخه آمریکا (LL/A) فقط eSIM است (از سری ۱۴ به بعد)
+# ترتیب این لیست = ترتیب نمایش در داشبورد
+# ─────────────────────────────────────────────────────────────────────────────
+models:
+  # ── سری ۱۸ (۲۰۲۶) ──
+  - {key: iphone-18-pro-max, name: iPhone 18 Pro Max, name_fa: آیفون ۱۸ پرو مکس, year: 2026, code: ["18", pro_max], divar_slug: apple iphone 18 pro max, storages: [256, 512, 1024, 2048], esim_only_us: true}
+  - {key: iphone-18-pro,     name: iPhone 18 Pro,     name_fa: آیفون ۱۸ پرو,     year: 2026, code: ["18", pro],     divar_slug: apple iphone 18 pro,     storages: [256, 512, 1024, 2048], esim_only_us: true}
+  - {key: iphone-18,         name: iPhone 18,         name_fa: آیفون ۱۸,         year: 2027, code: ["18", null],    divar_slug: null,                    storages: [256, 512], esim_only_us: true, upcoming: true}
+
+  # ── سری ۱۷ (۲۰۲۵) ──
+  - {key: iphone-17-pro-max, name: iPhone 17 Pro Max, name_fa: آیفون ۱۷ پرو مکس, year: 2025, code: ["17", pro_max], divar_slug: apple iphone 17 pro max, storages: [256, 512, 1024, 2048], esim_only_us: true}
+  - {key: iphone-17-pro,     name: iPhone 17 Pro,     name_fa: آیفون ۱۷ پرو,     year: 2025, code: ["17", pro],     divar_slug: apple iphone 17 pro,     storages: [256, 512, 1024], esim_only_us: true}
+  - {key: iphone-air,        name: iPhone Air,        name_fa: آیفون ایر,        year: 2025, code: [air, null],     divar_slug: apple iphone air,        storages: [256, 512, 1024], esim_only_us: true}
+  - {key: iphone-17,         name: iPhone 17,         name_fa: آیفون ۱۷,         year: 2025, code: ["17", null],    divar_slug: apple iphone 17,         storages: [256, 512], esim_only_us: true}
+  - {key: iphone-17e,        name: iPhone 17e,        name_fa: آیفون ۱۷e,        year: 2026, code: ["17", e],       divar_slug: null,                    storages: [128, 256, 512], esim_only_us: true}
+
+  # ── سری ۱۶ (۲۰۲۴) ──
+  - {key: iphone-16-pro-max, name: iPhone 16 Pro Max, name_fa: آیفون ۱۶ پرو مکس, year: 2024, code: ["16", pro_max], divar_slug: apple iphone 16 pro max, storages: [256, 512, 1024], esim_only_us: true}
+  - {key: iphone-16-pro,     name: iPhone 16 Pro,     name_fa: آیفون ۱۶ پرو,     year: 2024, code: ["16", pro],     divar_slug: apple iphone 16 pro,     storages: [128, 256, 512, 1024], esim_only_us: true}
+  - {key: iphone-16-plus,    name: iPhone 16 Plus,    name_fa: آیفون ۱۶ پلاس,    year: 2024, code: ["16", plus],    divar_slug: apple iphone 16 plus,    storages: [128, 256, 512], esim_only_us: true}
+  - {key: iphone-16,         name: iPhone 16,         name_fa: آیفون ۱۶,         year: 2024, code: ["16", null],    divar_slug: apple iphone 16,         storages: [128, 256, 512], esim_only_us: true}
+  - {key: iphone-16e,        name: iPhone 16e,        name_fa: آیفون ۱۶e,        year: 2025, code: ["16", e],       divar_slug: apple iphone 16e,        storages: [128, 256, 512], esim_only_us: true}
+
+  # ── سری ۱۵ (۲۰۲۳) ──
+  - {key: iphone-15-pro-max, name: iPhone 15 Pro Max, name_fa: آیفون ۱۵ پرو مکس, year: 2023, code: ["15", pro_max], divar_slug: apple iphone 15 pro max, storages: [256, 512, 1024], esim_only_us: true}
+  - {key: iphone-15-pro,     name: iPhone 15 Pro,     name_fa: آیفون ۱۵ پرو,     year: 2023, code: ["15", pro],     divar_slug: apple iphone 15 pro,     storages: [128, 256, 512, 1024], esim_only_us: true}
+  - {key: iphone-15-plus,    name: iPhone 15 Plus,    name_fa: آیفون ۱۵ پلاس,    year: 2023, code: ["15", plus],    divar_slug: apple iphone 15 plus,    storages: [128, 256, 512], esim_only_us: true}
+  - {key: iphone-15,         name: iPhone 15,         name_fa: آیفون ۱۵,         year: 2023, code: ["15", null],    divar_slug: apple iphone 15,         storages: [128, 256, 512], esim_only_us: true}
+
+  # ── سری ۱۴ (۲۰۲۲) ──
+  - {key: iphone-14-pro-max, name: iPhone 14 Pro Max, name_fa: آیفون ۱۴ پرو مکس, year: 2022, code: ["14", pro_max], divar_slug: apple iphone 14 pro max, storages: [128, 256, 512, 1024], esim_only_us: true}
+  - {key: iphone-14-pro,     name: iPhone 14 Pro,     name_fa: آیفون ۱۴ پرو,     year: 2022, code: ["14", pro],     divar_slug: apple iphone 14 pro,     storages: [128, 256, 512, 1024], esim_only_us: true}
+  - {key: iphone-14-plus,    name: iPhone 14 Plus,    name_fa: آیفون ۱۴ پلاس,    year: 2022, code: ["14", plus],    divar_slug: apple iphone 14 plus,    storages: [128, 256, 512], esim_only_us: true}
+  - {key: iphone-14,         name: iPhone 14,         name_fa: آیفون ۱۴,         year: 2022, code: ["14", null],    divar_slug: apple iphone 14,         storages: [128, 256, 512], esim_only_us: true}
+  - {key: iphone-se-2022,    name: iPhone SE (2022),  name_fa: آیفون SE 2022,    year: 2022, code: [se, "2022"],    divar_slug: apple iphone se (2022),  storages: [64, 128, 256]}
+
+  # ── سری ۱۳ (۲۰۲۱) ──
+  - {key: iphone-13-pro-max, name: iPhone 13 Pro Max, name_fa: آیفون ۱۳ پرو مکس, year: 2021, code: ["13", pro_max], divar_slug: apple iphone 13 pro max, storages: [128, 256, 512, 1024]}
+  - {key: iphone-13-pro,     name: iPhone 13 Pro,     name_fa: آیفون ۱۳ پرو,     year: 2021, code: ["13", pro],     divar_slug: apple iphone 13 pro,     storages: [128, 256, 512, 1024]}
+  - {key: iphone-13,         name: iPhone 13,         name_fa: آیفون ۱۳,         year: 2021, code: ["13", null],    divar_slug: apple iphone 13,         storages: [128, 256, 512]}
+  - {key: iphone-13-mini,    name: iPhone 13 mini,    name_fa: آیفون ۱۳ مینی,    year: 2021, code: ["13", mini],    divar_slug: apple iphone 13 mini,    storages: [128, 256, 512]}
+
+  # ── سری ۱۲ (۲۰۲۰) ──
+  - {key: iphone-12-pro-max, name: iPhone 12 Pro Max, name_fa: آیفون ۱۲ پرو مکس, year: 2020, code: ["12", pro_max], divar_slug: apple iphone 12 pro max, storages: [128, 256, 512]}
+  - {key: iphone-12-pro,     name: iPhone 12 Pro,     name_fa: آیفون ۱۲ پرو,     year: 2020, code: ["12", pro],     divar_slug: apple iphone 12 pro,     storages: [128, 256, 512]}
+  - {key: iphone-12,         name: iPhone 12,         name_fa: آیفون ۱۲,         year: 2020, code: ["12", null],    divar_slug: apple iphone 12,         storages: [64, 128, 256]}
+  - {key: iphone-12-mini,    name: iPhone 12 mini,    name_fa: آیفون ۱۲ مینی,    year: 2020, code: ["12", mini],    divar_slug: apple iphone 12 mini,    storages: [64, 128, 256]}
+  - {key: iphone-se-2020,    name: iPhone SE (2020),  name_fa: آیفون SE 2020,    year: 2020, code: [se, "2020"],    divar_slug: apple iphone se (2020),  storages: [64, 128, 256]}
+
+  # ── سری ۱۱ (۲۰۱۹) ──
+  - {key: iphone-11-pro-max, name: iPhone 11 Pro Max, name_fa: آیفون ۱۱ پرو مکس, year: 2019, code: ["11", pro_max], divar_slug: apple iphone 11 pro max, storages: [64, 256, 512]}
+  - {key: iphone-11-pro,     name: iPhone 11 Pro,     name_fa: آیفون ۱۱ پرو,     year: 2019, code: ["11", pro],     divar_slug: apple iphone 11 pro,     storages: [64, 256, 512]}
+  - {key: iphone-11,         name: iPhone 11,         name_fa: آیفون ۱۱,         year: 2019, code: ["11", null],    divar_slug: apple iphone 11,         storages: [64, 128, 256]}
+
+  # ── سری X (۲۰۱۷–۲۰۱۸) ──
+  - {key: iphone-xs-max, name: iPhone XS Max, name_fa: آیفون XS Max, year: 2018, code: [xs, max],  divar_slug: apple iphone xs max, storages: [64, 256, 512]}
+  - {key: iphone-xs,     name: iPhone XS,     name_fa: آیفون XS,     year: 2018, code: [xs, null], divar_slug: apple iphone xs,     storages: [64, 256, 512]}
+  - {key: iphone-xr,     name: iPhone XR,     name_fa: آیفون XR,     year: 2018, code: [xr, null], divar_slug: apple iphone xr,     storages: [64, 128, 256]}
+  - {key: iphone-x,      name: iPhone X,      name_fa: آیفون X,      year: 2017, code: [x, null],  divar_slug: apple iphone x,      storages: [64, 256]}

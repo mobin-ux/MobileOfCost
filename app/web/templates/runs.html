@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}گزارش بروزرسانی{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>گزارش بروزرسانی‌ها</h1>
+    <p id="sched-info">بررسی خودکار آگهی‌های دیوار در فواصل منظم.</p>
+  </div>
+  <div class="actions"><button class="btn primary" data-action="run">⟳ بروزرسانی الان</button></div>
+</div>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>#</th><th>نوع</th><th>وضعیت</th><th>شروع</th><th>مدت</th><th>درخواست جستجو</th><th>درخواست جزئیات</th>
+        <th>آگهی دیده‌شده</th><th>آگهی جدید</th><th>معتبر</th><th>معوق</th><th>قیمت‌ها</th><th>فرصت</th><th>خطا</th><th>پیام</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+"use strict";
+const STATUS = { running: ["در حال اجرا", "low"], success: ["موفق", "ok"], partial: ["ناقص", "low"], failed: ["ناموفق", "bad"] };
+const TRIGGER = { scheduled: "خودکار", manual: "دستی", cli: "خط فرمان", recompute: "محاسبه مجدد", settings: "تغییر تنظیمات" };
+async function load() {
+  const [runs, meta] = await Promise.all([API.get("/api/runs?limit=60"), getMeta()]);
+  document.getElementById("sched-info").textContent =
+    `بررسی خودکار آگهی‌های دیوار هر ${fmt.num(meta.interval_minutes / 60)} ساعت یک‌بار · شهر: ${meta.city_names.join("، ")} · آگهی‌های ${fmt.num(meta.filters.max_age_days)} روز اخیر`;
+  const dur = (s) => (s == null ? "—" : s < 60 ? `${fmt.num(s)} ثانیه` : `${fmt.num(Math.round(s / 60))} دقیقه`);
+  document.getElementById("rows").replaceChildren(...runs.map((r) => h("tr", {},
+    h("td", { class: "n" }, fmt.num(r.id)),
+    h("td", {}, TRIGGER[r.trigger] || r.trigger),
+    h("td", {}, h("span", { class: "badge " + (STATUS[r.status]?.[1] || "") }, STATUS[r.status]?.[0] || r.status)),
+    h("td", { class: "small" }, fmt.date(r.started_at)),
+    h("td", {}, dur(r.duration_sec)),
+    ...[r.search_requests, r.detail_requests, r.listings_seen, r.listings_new, r.listings_included, r.pending_details, r.snapshots, r.deals, r.errors]
+      .map((v) => h("td", { class: "n" }, fmt.num(v))),
+    h("td", { class: "small muted title-cell", title: r.message || "" }, r.message || ""),
+  )));
+}
+load().catch((e) => toast(e.message, true));
+setInterval(load, 20000);
+</script>
+{% endblock %}

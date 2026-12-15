@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}قیمت‌یاب آیفون{% endblock %} · PriceOfMobile</title>
+  <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
+</head>
+<body data-page="{{ page }}">
+  <header class="topbar">
+    <a class="brand" href="/"><span class="logo">ق</span>قیمت‌یاب آیفون</a>
+    <nav class="nav">
+      <a href="/" class="{{ 'active' if page == 'dashboard' }}">قیمت روز</a>
+      <a href="/deals" class="{{ 'active' if page == 'deals' }}">فرصت‌های خرید</a>
+      <a href="/calculator" class="{{ 'active' if page == 'calculator' }}">ماشین‌حساب خرید</a>
+      <a href="/runs" class="{{ 'active' if page == 'runs' }}">گزارش بروزرسانی</a>
+      <a href="/settings" class="{{ 'active' if page == 'settings' }}">تنظیمات</a>
+      <a href="/docs" target="_blank" rel="noopener">API</a>
+    </nav>
+    <div class="run-status" id="run-status"><span class="dot"></span><span class="txt">در حال بارگذاری…</span></div>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer>PriceOfMobile v{{ version }} · داده‌ها از آگهی‌های عمومی دیوار — قیمت‌ها تخمینی‌اند و جایگزین کارشناسی حضوری نیستند.</footer>
+  <div id="toast"></div>
+  <script src="/static/js/common.js?v={{ version }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,49 @@
+# Production-style stack: PostgreSQL + web (API/panel) + worker (scheduler, every 2h)
+#   cp .env.example .env   # set POM_ADMIN_TOKEN and POSTGRES_PASSWORD
+#   docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: priceofmobile
+      POSTGRES_USER: pom
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pom -d priceofmobile"]
+      interval: 10s
+      retries: 5
+
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POM_DATABASE_URL: postgresql+psycopg://pom:${POSTGRES_PASSWORD:-change-me}@db:5432/priceofmobile
+      POM_SCHEDULER_ENABLED: "false"   # the worker owns the schedule
+      POM_ENV: production
+    ports:
+      - "127.0.0.1:8000:8000"          # put nginx / caddy (TLS) in front
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ./config:/app/config:ro         # edit pricing/calculator rules without rebuilding
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POM_DATABASE_URL: postgresql+psycopg://pom:${POSTGRES_PASSWORD:-change-me}@db:5432/priceofmobile
+      POM_ENV: production
+    command: ["python", "-m", "app.cli", "worker"]
+    healthcheck: {disable: true}
+    depends_on:
+      db: {condition: service_healthy}
+    volumes:
+      - ./config:/app/config:ro
+
+volumes:
+  pgdata:

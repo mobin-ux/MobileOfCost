@@ -1,0 +1,211 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# قوانین ماشین‌حساب خرید آیفون (برای مغازه‌دار)
+#
+# مبنا: قیمت «در حد نو» بازار دیوار برای همان مدل/حافظه (یا «نو» برای آکبند).
+# هر گزینه یک «adjust» دارد = درصد افزایش/کاهش نسبت به مبنا (‎-0.05 = ۵٪ کاهش).
+# fixed = مبلغ ثابت (تومان) که کسر می‌شود. reject = true → خرید توصیه نمی‌شود.
+# risk = true → ریسک (حاشیه سود مغازه به ازای هر ریسک بیشتر می‌شود).
+#
+# استانداردهای مبنا:
+#  • CTIA Wireless Device Grading Scales — درجه‌بندی ظاهری A+ / A / B / C / D
+#  • Apple Battery Health — زیر ۸۰٪ ظرفیت = «Service» (نیاز به تعویض)
+#  • Apple Parts & Service History (iOS 15.2+) — Genuine / Unknown Part
+#  • Apple Part Number prefix — M: نو / F: ریفربیش اپل / N: تعویضی (گارانتی) / P: حکاکی‌شده
+#  • سامانه همتا (رجیستری) — فعال‌سازی با کد #7777*
+# ─────────────────────────────────────────────────────────────────────────────
+
+# به ازای هر ریسک، این مقدار به حاشیه سود هدف اضافه می‌شود (حداکثر max_risk_margin)
+risk_margin_per_flag: 0.01
+max_risk_margin: 0.06
+# اگر مجموع کسورات از این بیشتر شد، حکم «احتیاط» صادر می‌شود
+caution_total_adjust: -0.30
+# مجموع کسورات هیچ‌وقت از این کمتر نمی‌شود
+min_total_adjust: -0.85
+
+sections:
+  # ─────────────────────────── ۱. امنیت و مالکیت ───────────────────────────
+  - key: security
+    title: "امنیت و مالکیت (اول این‌ها را چک کنید)"
+    type: checklist
+    hint: "موارد مشکل‌دار را تیک بزنید"
+    items:
+      - {key: icloud, label: "آیکلود/Find My خارج نشده یا قفل فعال‌سازی دارد", reject: true, flag: "قفل آیکلود — دستگاه قابل استفاده نیست"}
+      - {key: mdm, label: "پروفایل مدیریت (MDM) یا قفل سازمانی دارد", reject: true, flag: "قفل MDM سازمانی"}
+      - {key: blacklist, label: "IMEI بلاک/مسروقه است (استعلام همتا/بلک‌لیست)", reject: true, flag: "IMEI مسدود"}
+      - {key: imei_mismatch, label: "IMEI روی جعبه/تنظیمات/‎*#06#‎ یکی نیست", adjust: -0.08, risk: true, flag: "عدم تطابق IMEI"}
+      - {key: no_proof, label: "فاکتور یا مدرک مالکیت ندارد", adjust: -0.02, risk: true}
+
+  # ─────────────────────────── ۲. رجیستری ───────────────────────────
+  - key: registration
+    title: "رجیستری و فعال‌سازی (همتا)"
+    type: single
+    default: registered
+    options:
+      - {key: registered,   label: "رجیستر شده — قابل انتقال مالکیت در همتا", adjust: 0}
+      - {key: sealed,       label: "آکبند / نات‌اکتیو (پلمپ)", adjust: 0, base_condition: new}
+      - {key: passenger,    label: "رجیستر مسافری", adjust: -0.03, risk: true}
+      # market_variant: اگر قیمت بازار «رجیستر نشده» داده کافی داشت، مستقیم از همان استفاده می‌شود و adjust اعمال نمی‌شود
+      - {key: unregistered, label: "رجیستر نشده", adjust: -0.15, market_variant: unregistered, risk: true, flag: "رجیستر نشده — قیمت بازار رجیستر نشده"}
+      - {key: unknown,      label: "نامشخص", adjust: -0.05, risk: true}
+
+  # ─────────────────────────── ۳. پارت‌نامبر / نسخه ───────────────────────────
+  - key: region
+    title: "پارت‌نامبر (منطقه)"
+    type: single
+    default: za
+    hint: "Settings › General › About › Model Number"
+    options:
+      - {key: ch, label: "CH/A یا ZP/A — دو سیم‌کارت فیزیکی", adjust: 0.03}
+      - {key: za, label: "ZA/A — سنگاپور", adjust: 0}
+      - {key: eu, label: "اروپا (ZD/B/D/…)", adjust: 0}
+      - {key: ae, label: "AE/A — امارات", adjust: 0}
+      - {key: jp, label: "J/A — ژاپن (صدای شاتر دوربین)", adjust: -0.02}
+      - {key: ll_esim, label: "LL/A — آمریکا (سری ۱۴ به بعد: فقط eSIM)", adjust: -0.10, flag: "فقط eSIM — تقاضای کمتر"}
+      - {key: ll_old, label: "LL/A — آمریکا (سری ۱۳ و قبل)", adjust: -0.01}
+      - {key: other, label: "سایر", adjust: -0.01}
+
+  - key: part_prefix
+    title: "حرف اول پارت‌نامبر"
+    type: single
+    default: m
+    options:
+      - {key: m, label: "M — دستگاه نو فروشگاهی", adjust: 0}
+      - {key: f, label: "F — ریفربیش رسمی اپل", adjust: -0.06}
+      - {key: n, label: "N — دستگاه تعویضی گارانتی", adjust: -0.04}
+      - {key: p, label: "P — حکاکی‌شده (Personalized)", adjust: -0.05}
+
+  # ─────────────────────────── ۴. بدنه ───────────────────────────
+  - key: body
+    title: "وضعیت بدنه و قاب (CTIA)"
+    type: single
+    default: a_plus
+    options:
+      - {key: a_plus, grade: "A+", label: "A+ — بدون هیچ اثری، مثل نو", adjust: 0}
+      - {key: a,      grade: "A",  label: "A — خط‌وخش بسیار جزئی (فقط از نزدیک)", adjust: -0.02}
+      - {key: b,      grade: "B",  label: "B — خط‌وخش قابل مشاهده / سایش لبه", adjust: -0.05}
+      - {key: c,      grade: "C",  label: "C — ضربه، فرورفتگی یا خش عمیق", adjust: -0.10, risk: true}
+      - {key: d,      grade: "D",  label: "D — شکستگی شیشه پشت / خم شدگی", adjust: -0.18, risk: true, flag: "شکستگی بدنه"}
+
+  # ─────────────────────────── ۵. صفحه‌نمایش ───────────────────────────
+  - key: screen
+    title: "وضعیت صفحه‌نمایش (CTIA)"
+    type: single
+    default: a_plus
+    options:
+      - {key: a_plus, grade: "A+", label: "A+ — بدون اثر", adjust: 0}
+      - {key: a,      grade: "A",  label: "A — خش مویی (فقط زیر نور)", adjust: -0.02}
+      - {key: b,      grade: "B",  label: "B — خط‌وخش قابل مشاهده", adjust: -0.06}
+      - {key: c,      grade: "C",  label: "C — خش عمیق / سوختگی (Burn-in) جزئی", adjust: -0.12, risk: true}
+      - {key: d,      grade: "D",  label: "D — شکسته / ترک / خط یا لکه", adjust: -0.25, risk: true, flag: "نیاز به تعویض صفحه"}
+
+  - key: screen_part
+    title: "اصالت صفحه‌نمایش (Parts & Service History)"
+    type: single
+    default: original
+    hint: "Settings › General › About › Parts and Service History"
+    options:
+      - {key: original,       label: "فابریک — تعویض نشده", adjust: 0}
+      - {key: genuine_repl,   label: "تعویض با قطعه اصل اپل (Genuine)", adjust: -0.06}
+      - {key: unknown_repl,   label: "تعویض‌شده — پیام Unknown Part / بدون True Tone", adjust: -0.18, risk: true, flag: "صفحه غیر اصل"}
+
+  # ─────────────────────────── ۶. باتری ───────────────────────────
+  - key: battery
+    title: "سلامت باتری (Battery Health)"
+    type: battery
+    default: 90
+    hint: "Settings › Battery › Battery Health — زیر ۸۰٪ طبق استاندارد اپل نیاز به سرویس دارد"
+    bands:
+      - {min: 98, max: 100, adjust: 0.02,  label: "عالی (۹۸–۱۰۰٪)"}
+      - {min: 93, max: 97,  adjust: 0.01,  label: "خیلی خوب (۹۳–۹۷٪)"}
+      - {min: 88, max: 92,  adjust: 0,     label: "خوب — مبنای بازار (۸۸–۹۲٪)"}
+      - {min: 85, max: 87,  adjust: -0.02, label: "متوسط (۸۵–۸۷٪)"}
+      - {min: 80, max: 84,  adjust: -0.04, label: "ضعیف (۸۰–۸۴٪)"}
+      - {min: 0,  max: 79,  adjust: -0.07, label: "Service — نیاز به تعویض (زیر ۸۰٪)", risk: true, flag: "باتری زیر ۸۰٪"}
+
+  - key: battery_part
+    title: "اصالت باتری"
+    type: single
+    default: original
+    options:
+      - {key: original,     label: "فابریک — تعویض نشده", adjust: 0}
+      - {key: genuine_repl, label: "تعویض با باتری اصل اپل", adjust: -0.02}
+      - {key: unknown_repl, label: "تعویض‌شده — پیام Unknown Part / سلامت نمایش داده نمی‌شود", adjust: -0.06, risk: true, flag: "باتری غیر اصل"}
+
+  # ─────────────────────────── ۷. تست عملکرد ───────────────────────────
+  - key: functional
+    title: "تست عملکرد (موارد خراب را تیک بزنید)"
+    type: checklist
+    items:
+      - {key: face_id,   label: "Face ID / Touch ID کار نمی‌کند", adjust: -0.25, risk: true, flag: "فیس‌آیدی خراب"}
+      - {key: camera,    label: "دوربین (لرزش، لک، فوکوس، فلش)", adjust: -0.12, risk: true, flag: "ایراد دوربین"}
+      - {key: network,   label: "آنتن‌دهی / سیم‌کارت / eSIM", adjust: -0.18, risk: true, flag: "ایراد آنتن"}
+      - {key: wifi_bt,   label: "Wi-Fi یا بلوتوث", adjust: -0.15, risk: true, flag: "ایراد وای‌فای/بلوتوث"}
+      - {key: speaker,   label: "اسپیکر / میکروفون / گوشی مکالمه", adjust: -0.06}
+      - {key: charging,  label: "پورت شارژ / شارژ وایرلس / MagSafe", adjust: -0.04}
+      - {key: buttons,   label: "دکمه‌ها / Action Button / سایلنت", adjust: -0.03}
+      - {key: taptic,    label: "ویبره (Taptic Engine)", adjust: -0.03}
+      - {key: proximity, label: "سنسور مجاورت / نور محیط", adjust: -0.05}
+      - {key: truetone,  label: "True Tone غیرفعال است", adjust: -0.05, risk: true}
+      - {key: display,   label: "پیکسل سوخته / خط / سایه روی صفحه", adjust: -0.15, risk: true}
+
+  # ─────────────────────────── ۸. سابقه تعمیر ───────────────────────────
+  - key: history
+    title: "سابقه تعمیر"
+    type: checklist
+    hint: "موارد صحیح را تیک بزنید"
+    items:
+      - {key: opened,      label: "دستگاه باز شده (پیچ‌ها/چسب دستکاری شده)", adjust: -0.05, risk: true}
+      - {key: camera_repl, label: "دوربین تعویض شده", adjust: -0.05, risk: true}
+      - {key: back_repl,   label: "درب پشت تعویض شده", adjust: -0.03}
+      - {key: board,       label: "برد تعمیر شده", adjust: -0.30, risk: true, flag: "تعمیر برد"}
+      - {key: water,       label: "نشانگر رطوبت قرمز / سابقه آب‌خوردگی", adjust: -0.25, risk: true, flag: "آب‌خوردگی"}
+
+  # ─────────────────────────── ۹. سیم‌کارت ───────────────────────────
+  - key: sim
+    title: "سیم‌کارت"
+    type: single
+    default: single
+    options:
+      - {key: dual_physical, label: "دو سیم فیزیکی", adjust: 0.02}
+      - {key: single,        label: "یک سیم فیزیکی + eSIM", adjust: 0}
+      - {key: esim_only,     label: "فقط eSIM", adjust: -0.04}
+
+  # ─────────────────────────── ۱۰. رنگ ───────────────────────────
+  - key: color
+    title: "رنگ"
+    type: single
+    default: standard
+    hint: "پرطرفدارها مثل: نارنجی 17 Pro، تیتانیوم صحرایی، بنفش 14 Pro، مشکی/سفید"
+    options:
+      - {key: popular,   label: "پرطرفدار", adjust: 0.02}
+      - {key: standard,  label: "معمولی", adjust: 0}
+      - {key: unpopular, label: "کم‌طرفدار", adjust: -0.02}
+
+  # ─────────────────────────── ۱۱. لوازم و گارانتی ───────────────────────────
+  - key: accessories
+    title: "لوازم همراه (موارد ناموجود را تیک بزنید)"
+    type: checklist
+    items:
+      - {key: no_box,     label: "جعبه ندارد / جعبه اصلی نیست", adjust: -0.02}
+      - {key: no_cable,   label: "کابل اصلی ندارد", adjust: -0.005}
+      - {key: no_invoice, label: "فاکتور خرید ندارد", adjust: -0.01}
+
+  - key: warranty
+    title: "گارانتی"
+    type: single
+    default: none
+    options:
+      - {key: none,       label: "ندارد / تمام شده", adjust: 0}
+      - {key: shop,       label: "گارانتی فروشگاهی", adjust: 0.01}
+      - {key: apple,      label: "گارانتی اپل / AppleCare فعال", adjust: 0.03}
+
+# راهنمای تست سریع (در صفحه ماشین‌حساب نمایش داده می‌شود)
+checklist_guide:
+  - "‎*#06#‎ را بگیرید؛ IMEI باید با جعبه و Settings › General › About یکی باشد."
+  - "Settings › [نام کاربری] — باید خالی باشد؛ Find My خاموش و Sign Out شده باشد."
+  - "Settings › General › VPN & Device Management — هیچ پروفایلی نباشد."
+  - "Settings › Battery › Battery Health — درصد سلامت و پیام Service را ببینید."
+  - "Settings › General › About › Parts and Service History — قطعات تعویضی/ناشناخته."
+  - "Face ID را ثبت کنید، دوربین‌ها را با زوم و فلش امتحان کنید، تماس و اسپیکر را تست کنید."
+  - "صفحه را روی پس‌زمینه سفید/سیاه/رنگی برای پیکسل سوخته و سایه بررسی کنید."
+  - "وضعیت رجیستری را در سامانه همتا (hamta.ir) یا با پیامک IMEI به 7777 استعلام کنید."

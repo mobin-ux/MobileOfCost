@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}ماشین‌حساب خرید آیفون{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>ماشین‌حساب خرید آیفون</h1>
+    <p>بر اساس قیمت روز دیوار و استانداردهای درجه‌بندی (CTIA، سلامت باتری اپل، تاریخچه قطعات، پارت‌نامبر، رجیستری همتا)</p>
+  </div>
+  <div class="actions no-print">
+    <button class="btn" id="reset">بازنشانی</button>
+    <button class="btn" onclick="window.print()">🖨 چاپ برگه ارزیابی</button>
+  </div>
+</div>
+
+<div class="calc">
+  <div class="calc-form" id="form">
+    <div class="card calc-section">
+      <div class="card-head"><h2>دستگاه</h2></div>
+      <div class="body" style="grid-template-columns: 2fr 1fr; gap: 12px">
+        <label class="field">مدل<select id="model"></select></label>
+        <label class="field">حافظه<select id="storage"></select></label>
+        <label class="field">قیمت بازار دستی (اختیاری، تومان)<input type="number" id="manual-price" min="0" step="100000" placeholder="خالی = قیمت روز دیوار"></label>
+        <label class="field">حاشیه سود هدف (اختیاری، ٪)<input type="number" id="margin" min="0" max="50" step="0.5" placeholder="پیش‌فرض"></label>
+      </div>
+    </div>
+    <div id="sections"></div>
+    <div class="card calc-section">
+      <div class="card-head"><h2>چک‌لیست تست سریع قبل از خرید</h2></div>
+      <div class="body"><ol class="guide" id="guide"></ol></div>
+    </div>
+  </div>
+
+  <aside class="result" id="result">
+    <div class="verdict no_data" id="verdict">مدل و حافظه را انتخاب کنید</div>
+    <div class="card card-pad">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><h2 id="r-title">—</h2><div class="small muted" id="r-market">—</div></div>
+        <div class="grade" id="r-grade" title="درجه ظاهری">—</div>
+      </div>
+      <h3 style="margin-top:14px">پیشنهاد قیمت خرید (تومان)</h3>
+      <div class="offer-big tiers" id="r-buy"></div>
+      <h3 style="margin-top:14px">قیمت فروش مورد انتظار (تومان)</h3>
+      <div class="offer-big tiers" id="r-sell"></div>
+      <div class="stats-list" id="r-stats"></div>
+    </div>
+    <div class="card card-pad">
+      <h3>جزئیات کسورات / افزایش‌ها</h3>
+      <div class="adj-list" id="r-adj"></div>
+      <div id="r-flags" style="margin-top:10px"></div>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/calculator.js?v={{ version }}"></script>{% endblock %}

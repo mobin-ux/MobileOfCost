@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ model.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="small"><a href="/">قیمت روز</a> ‹ {{ model.name }}</div>
+    <h1>{{ model.name_fa }} <span class="faint ltr" style="font-size:15px;font-weight:600">{{ model.name }} · {{ model.year }}</span></h1>
+    <p>حافظه‌های رسمی: <span id="storages-txt"></span></p>
+  </div>
+  <div class="actions">
+    <a class="btn" href="/calculator?model={{ model.key }}">ماشین‌حساب خرید این مدل</a>
+    {% if model.divar_slug %}<a class="btn" target="_blank" rel="noopener" id="divar-link">مشاهده در دیوار ↗</a>{% endif %}
+  </div>
+</div>
+
+<div class="toolbar">
+  <div class="tabs" id="storage-pills"></div>
+  <div class="seg" id="cond-seg">
+    <button data-v="like_new" class="on">در حد نو</button>
+    <button data-v="new">نو / آکبند</button>
+    <button data-v="used">کارکرده</button>
+    <button data-v="all">همه</button>
+  </div>
+  <select id="variant"></select>
+</div>
+
+<div class="grid" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom: 16px" id="cards">
+  <div class="card card-pad"><h2>قیمت فروش مغازه</h2><div class="small muted">میلیون تومان</div><div class="tiers" id="sell-tiers"></div></div>
+  <div class="card card-pad"><h2>قیمت خرید مغازه</h2><div class="small muted">میلیون تومان</div><div class="tiers" id="buy-tiers"></div></div>
+  <div class="card card-pad"><h2>آمار بازار دیوار <span id="conf"></span></h2><div class="stats-list" id="stats"></div></div>
+</div>
+
+<div class="grid" style="grid-template-columns: 1.4fr 1fr; margin-bottom: 16px">
+  <div class="card">
+    <div class="card-head"><h2>روند قیمت (میانه و بازه کم/دست‌بالا)</h2>
+      <div class="seg" id="days-seg"><button data-v="7">۷ روز</button><button data-v="30" class="on">۳۰ روز</button><button data-v="90">۹۰ روز</button></div>
+    </div>
+    <div class="card-pad"><svg class="chart" id="chart" viewBox="0 0 640 240" preserveAspectRatio="none"></svg></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>ماتریس قیمت فروش (میانه)</h2><span class="small muted">میلیون تومان</span></div>
+    <div class="table-wrap"><table id="matrix"></table></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-head">
+    <h2>آگهی‌ها <span class="faint small" id="list-total"></span></h2>
+    <div class="tabs" id="status-tabs">
+      <button class="pill on" data-v="valid">معتبر</button>
+      <button class="pill" data-v="outlier">پرت / تکراری</button>
+      <button class="pill" data-v="excluded">حذف‌شده</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>قیمت (تومان)</th><th>حافظه</th><th>وضعیت</th><th>باتری</th><th>پارت</th><th>رجیستر</th><th>سیم</th><th>فروشنده</th><th>انتشار</th><th>عنوان</th><th>جزئیات</th></tr></thead>
+      <tbody id="listings"></tbody>
+    </table>
+  </div>
+</div>
+<script>window.MODEL = {{ model.to_dict() | tojson }};</script>
+{% endblock %}
+{% block scripts %}<script src="/static/js/model.js?v={{ version }}"></script>{% endblock %}
