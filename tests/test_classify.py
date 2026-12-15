@@ -146,3 +146,25 @@ def test_sealed_with_used_battery_is_like_new(catalog, pcfg):
         pcfg,
     )
     assert c.condition == "like_new"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("با عرض پوزش فروش به صورت اقساط نداریم", False),
+        ("بدون اقساط فقط نقد", False),
+        ("فروش قسطی نمی‌دهیم", False),
+        ("فروش اقساطی انجام نمیشود", False),
+        ("نقد و اقساط", True),
+        ("اقساط ۱۲ ماهه با چک صیادی", True),
+        ("بدون پیش پرداخت تا ۲۴ ماه", True),
+        ("فروش با سفته بدون ضامن", True),
+        ("پیش پرداخت ندارد", True),
+        ("نقدی فقط", False),
+    ],
+)
+def test_installment_detection(pcfg, text, expected):
+    from app.scraper.classify import mentions_installment
+    from app.textnorm import normalize
+
+    assert mentions_installment(normalize(text), pcfg.kw("installment")) is expected

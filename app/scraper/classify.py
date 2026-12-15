@@ -330,6 +330,31 @@ def detect_flags(text: str, cfg: PricingConfig) -> list[str]:
     return flags
 
 
+# Only the bare words can be negated — «بدون ضامن» / «بدون پیش پرداخت» are themselves installment offers.
+_INSTALLMENT_CORE = {normalize(w) for w in ("اقساط", "اقساطی", "قسطی", "قسط")}
+_INST_POST_NEG = re.compile(r"^\s*(?:\S+\s+){0,3}?(?:ندار\S*|نیست|نمی\S*|نمی\s+\S+|انجام\s+نمی\S*)")
+
+
+def mentions_installment(text: str, words: list[str]) -> bool:
+    """True if the ad offers installments; ignores «اقساط نداریم» / «بدون اقساط» / «فروش قسطی نمی‌دهیم»."""
+    for w in words:
+        if not w:
+            continue
+        start = text.find(w)
+        while start >= 0:
+            end = start + len(w)
+            while end < len(text) and not text[end].isspace() and text[end] not in "،,.!؟?":
+                end += 1  # extend to the whole word («اقساط» → «اقساطی»)
+            before = _PUNCT_SPLIT.split(text[max(0, start - 25) : start])[-1]
+            after = _PUNCT_SPLIT.split(text[end : end + 30])[0]
+            # «سفته نمی‌خواد» / «پیش پرداخت ندارد» still describe an installment offer → only core words negate
+            negated = w in _INSTALLMENT_CORE and bool(_INST_POST_NEG.search(after) or _PRE_NEG.search(before))
+            if not negated:
+                return True
+            start = text.find(w, start + 1)
+    return False
+
+
 def _contains_any(text: str, words: list[str]) -> bool:
     return any(w and w in text for w in words)
 
@@ -381,7 +406,7 @@ def classify(raw: RawListing, model: PhoneModel, catalog: Catalog, cfg: PricingC
     warranty = attrs.get(F_WARRANTY)
     c.has_warranty = None if warranty is None else normalize(warranty) in _YES
     inst = attrs.get(F_INSTALLMENT)
-    c.installment = (inst is not None and normalize(inst) in _YES) or _contains_any(
+    c.installment = (inst is not None and normalize(inst) in _YES) or mentions_installment(
         text, cfg.kw("installment")
     )
     exch = attrs.get(F_EXCHANGE)
