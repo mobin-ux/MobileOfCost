@@ -110,6 +110,7 @@ class ScrapeRun(Base):
     status: Mapped[str] = mapped_column(
         String(16), default="running", index=True
     )  # running|success|partial|failed
+    owner: Mapped[str | None] = mapped_column(String(80))  # "host:pid" of the process running it
     started_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, index=True)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime)
     search_requests: Mapped[int] = mapped_column(Integer, default=0)

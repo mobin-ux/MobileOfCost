@@ -55,9 +55,20 @@ def main(argv: list[str] | None = None) -> None:
             log_level=settings.log_level.lower(),
         )
     elif args.cmd == "worker":
+        import signal
+
+        from app.jobs import mark_own_runs_interrupted, recover_interrupted_runs
         from app.scheduler import start_scheduler
 
-        start_scheduler(settings, blocking=True)
+        def _term(*_):
+            raise SystemExit(0)
+
+        signal.signal(signal.SIGTERM, _term)  # docker/systemd stop → clean shutdown below
+        recover_interrupted_runs()
+        try:
+            start_scheduler(settings, blocking=True)
+        finally:
+            mark_own_runs_interrupted()
     elif args.cmd == "run":
         from app.jobs import run_cycle
 

@@ -96,3 +96,36 @@ def test_rate_limiter_backs_off_and_recovers():
     for _ in range(RateLimiter.REWARD_STREAK * 10):
         rl.reward()
     assert rl.rate == 2.0
+
+
+def test_interrupted_runs_are_recovered(db, monkeypatch):
+    import os
+    import socket
+
+    from app import db as dbmod
+    from app import jobs
+
+    host = socket.gethostname()
+    with dbmod.session_scope() as s:
+        s.add_all(
+            [
+                ScrapeRun(
+                    status="running", started_at=NOW, owner=f"{host}:{os.getpid()}"
+                ),  # previous incarnation
+                ScrapeRun(
+                    status="running", started_at=NOW, owner="other-host:1"
+                ),  # another machine: leave it
+                ScrapeRun(status="running", started_at=NOW, owner=None),  # legacy row: stale rule handles it
+            ]
+        )
+    assert jobs.recover_interrupted_runs() == 1
+    with dbmod.session_scope() as s:
+        statuses = [r.status for r in s.query(ScrapeRun).order_by(ScrapeRun.id)]
+    assert statuses == ["failed", "running", "running"]
+
+    with dbmod.session_scope() as s:
+        s.add(ScrapeRun(status="running", started_at=NOW, owner=jobs.OWNER))
+    jobs.mark_own_runs_interrupted()
+    with dbmod.session_scope() as s:
+        last = s.query(ScrapeRun).order_by(ScrapeRun.id.desc()).first()
+        assert last.status == "failed" and last.message == "interrupted (shutdown)"

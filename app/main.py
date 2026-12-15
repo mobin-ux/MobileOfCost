@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app import __version__
+from app import __version__, jobs
 from app.api import pages, routes
 from app.db import init_db
 from app.logging_setup import setup_logging
@@ -23,12 +23,14 @@ log = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     init_db()
+    jobs.recover_interrupted_runs()
     if settings.is_production and not settings.admin_token:
         log.warning("POM_ADMIN_TOKEN is not set: the manual-refresh endpoint is unprotected!")
     if settings.scheduler_enabled:
         start_scheduler(settings)
     yield
     stop_scheduler()
+    jobs.mark_own_runs_interrupted()
 
 
 def create_app() -> FastAPI:

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+import socket
 import threading
 from datetime import timedelta
 
@@ -26,6 +28,58 @@ _lock = threading.Lock()
 
 def is_running() -> bool:
     return _lock.locked()
+
+
+OWNER = f"{socket.gethostname()}:{os.getpid()}"
+
+
+def _pid_alive(pid: int) -> bool | None:
+    """None = can't tell (Windows: os.kill(pid, 0) would terminate the process)."""
+    if os.name == "nt":
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def recover_interrupted_runs() -> int:
+    """At startup: fail runs left «running» by an earlier process on this host (restart, crash, deploy).
+
+    Without this, an interrupted run blocks every scheduled cycle until it goes stale (hours).
+    """
+    host = socket.gethostname()
+    count = 0
+    with session_scope() as s:
+        for run in s.scalars(
+            select(ScrapeRun).where(ScrapeRun.status == "running", ScrapeRun.owner.is_not(None))
+        ):
+            run_host, _, pid = run.owner.rpartition(":")
+            if run_host != host or not pid.isdigit():
+                continue
+            # same pid as ours = a previous incarnation (e.g. pid 1 in a restarted container)
+            if int(pid) == os.getpid() or _pid_alive(int(pid)) is False:
+                run.status, run.finished_at, run.message = (
+                    "failed",
+                    utcnow(),
+                    "interrupted (process restarted)",
+                )
+                count += 1
+    if count:
+        log.warning("marked %d interrupted run(s) as failed", count)
+    return count
+
+
+def mark_own_runs_interrupted() -> None:
+    """At shutdown: this process's unfinished runs will never finish."""
+    with session_scope() as s:
+        for run in s.scalars(
+            select(ScrapeRun).where(ScrapeRun.status == "running", ScrapeRun.owner == OWNER)
+        ):
+            run.status, run.finished_at, run.message = "failed", utcnow(), "interrupted (shutdown)"
 
 
 def _another_run_active(stale_minutes: int) -> bool:
@@ -56,7 +110,7 @@ def run_cycle(trigger: str = "scheduled", only_models: list[str] | None = None) 
         cfg = get_pricing_config()
         now = utcnow()
         with session_scope() as s:
-            run = ScrapeRun(trigger=trigger, status="running", started_at=now)
+            run = ScrapeRun(trigger=trigger, status="running", started_at=now, owner=OWNER)
             s.add(run)
             s.flush()
             run_id = run.id
@@ -145,7 +199,7 @@ def _recompute(trigger: str) -> int:
     with session_scope() as s:
         last_seen = s.scalar(select(Listing.last_seen_at).order_by(Listing.last_seen_at.desc()).limit(1))
         ref = last_seen or now
-        run = ScrapeRun(trigger=trigger, status="running", started_at=now)
+        run = ScrapeRun(trigger=trigger, status="running", started_at=now, owner=OWNER)
         s.add(run)
         s.flush()
         filters = load_filters(s, cfg)
