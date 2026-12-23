@@ -14,6 +14,10 @@ from app.catalog import get_catalog
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 templates = Jinja2Templates(directory=WEB_DIR / "templates")
 templates.env.globals["version"] = __version__
+# licensed font, installed next to the code by hand: without it the CSS falls back to system fonts
+templates.env.globals["has_brand_font"] = (
+    WEB_DIR / "static" / "fonts" / "yekan-bakh" / "YekanBakh-Regular.woff2"
+).exists()
 
 router = APIRouter(include_in_schema=False)
 

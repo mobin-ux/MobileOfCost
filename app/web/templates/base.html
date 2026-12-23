@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}قیمت‌یاب آیفون{% endblock %} · PriceOfMobile</title>
+  {% if has_brand_font %}<link rel="preload" href="/static/fonts/yekan-bakh/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/fonts.css?v={{ version }}">{% endif %}
   <link rel="stylesheet" href="/static/css/app.css?v={{ version }}">
 </head>
 <body data-page="{{ page }}">

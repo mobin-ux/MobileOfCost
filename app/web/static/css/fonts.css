@@ -1,0 +1,12 @@
+/*
+Yekan Bakh fonts are considered a proprietary software. To gain information about the laws
+regarding the use of these fonts, please visit www.fontiran.com
+---------------------------------------------------------------------
+This set of fonts are used in this project under the license: (.....)
+---------------------------------------------------------------------
+The font files are not part of this repository (see README). This sheet is only linked when they exist.
+*/
+@font-face { font-family: "Yekan Bakh"; font-weight: 400; font-display: swap; src: url("../fonts/yekan-bakh/YekanBakh-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Yekan Bakh"; font-weight: 600; font-display: swap; src: url("../fonts/yekan-bakh/YekanBakh-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Yekan Bakh"; font-weight: 700; font-display: swap; src: url("../fonts/yekan-bakh/YekanBakh-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Yekan Bakh"; font-weight: 800; font-display: swap; src: url("../fonts/yekan-bakh/YekanBakh-ExtraBold.woff2") format("woff2"); }

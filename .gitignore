@@ -10,3 +10,5 @@ data/
 *.db
 *.db-wal
 *.db-shm
+# licensed fonts: never publish
+app/web/static/fonts/

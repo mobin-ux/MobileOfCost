@@ -23,7 +23,7 @@
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
-  --font: Vazirmatn, "IRANSans", "Segoe UI", Tahoma, sans-serif;
+  --font: "Yekan Bakh", Vazirmatn, "IRANSans", "Segoe UI", Tahoma, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -126,6 +126,7 @@ td.n { font-variant-numeric: tabular-nums; }
 .price-table tbody tr:hover td.sell { background: #d1fae5; }
 .price-table tbody tr:hover td.buy { background: #e0e7ff; }
 .model-row td { background: var(--surface) !important; padding-top: 14px; border-bottom: 1px solid var(--border-strong); }
+.model-row .mname, .model-row .mname + * { unicode-bidi: isolate; }
 .model-row .mname { font-weight: 800; font-size: 15px; }
 .model-row .myear { color: var(--text-3); font-size: 12px; margin-inline-start: 8px; }
 .model-row a.more { font-size: 12px; font-weight: 600; margin-inline-start: 12px; }
