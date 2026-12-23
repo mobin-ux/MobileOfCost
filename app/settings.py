@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     divar_web_base: str = "https://divar.ir"
     city_ids: str = "4"  # comma separated Divar city ids (4 = Isfahan, 1 = Tehran)
     max_pages_per_model: int = 8  # ~25 ads per page
+    # extra text search over the whole phone category: finds ads filed under a wrong/missing model
+    broad_queries: str = "آیفون"  # comma separated; empty = off
+    max_pages_broad: int = 40
     max_detail_fetch_per_run: int = 3000
     requests_per_second: float = 1.5  # adaptive: slows down automatically on HTTP 429
     concurrency: int = 3
@@ -53,10 +56,13 @@ class Settings(BaseSettings):
     snapshot_retention_days: int = 365
 
     # ── Security / notifications ──
-    admin_token: str | None = None
     telegram_bot_token: str | None = None
     telegram_chat_id: str | None = None
     telegram_api_base: str = "https://api.telegram.org"
+
+    @property
+    def broad_query_list(self) -> list[str]:
+        return [q.strip() for q in self.broad_queries.split(",") if q.strip()]
 
     @property
     def city_id_list(self) -> list[str]:

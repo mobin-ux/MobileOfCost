@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from app.settings import get_settings
+from app.textnorm import normalize
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,11 @@ class PhoneModel:
     esim_only_us: bool = False
     upcoming: bool = False
 
+    @property
+    def tracked(self) -> bool:
+        """Models without a Divar category (17e) are still found through the text search."""
+        return self.divar_slug is not None or not self.upcoming
+
     def to_dict(self) -> dict:
         return {
             "key": self.key,
@@ -36,8 +43,13 @@ class PhoneModel:
             "order": self.order,
             "esim_only_us": self.esim_only_us,
             "upcoming": self.upcoming,
-            "tracked": self.divar_slug is not None,
+            "tracked": self.tracked,
         }
+
+
+def _brand_id(value: str) -> str:
+    """'اپل iPhone SE (2020)' and 'apple iphone se (2020)' → 'iphonese2020'."""
+    return re.sub(r"[^a-z0-9]", "", normalize(value).replace("apple", ""))
 
 
 class Catalog:
@@ -45,6 +57,7 @@ class Catalog:
         self.models = models
         self.by_key = {m.key: m for m in models}
         self.by_slug = {m.divar_slug: m for m in models if m.divar_slug}
+        self._by_brand = {_brand_id(m.divar_slug): m for m in models if m.divar_slug}
 
     @classmethod
     def load(cls, path: Path) -> Catalog:
@@ -74,8 +87,12 @@ class Catalog:
         return cls(models)
 
     def tracked(self) -> list[PhoneModel]:
-        """Models that can be searched on Divar."""
+        """Models that have their own category page on Divar."""
         return [m for m in self.models if m.divar_slug]
+
+    def by_brand_field(self, value: str | None) -> PhoneModel | None:
+        """Model for Divar's «برند و مدل» field, or None if it is not one of ours."""
+        return self._by_brand.get(_brand_id(value)) if value else None
 
     def get(self, key: str) -> PhoneModel | None:
         return self.by_key.get(key)

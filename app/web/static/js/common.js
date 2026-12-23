@@ -5,8 +5,6 @@ const API = {
   async request(method, path, body) {
     const headers = { "Accept": "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
-    const token = localStorage.getItem("pom_admin_token");
-    if (token) headers["X-Admin-Token"] = token;
     const res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
     if (!res.ok) {
       let detail = res.statusText;
@@ -69,6 +67,26 @@ function toast(msg, isErr = false) {
   setTimeout(() => t.remove(), 4500);
 }
 
+/** One spelling for every way people type a model: «آیفون ۱۵ پرومکس», "15 pro max", "15promax" → "15promax". */
+function normModel(text) {
+  return String(text).toLowerCase()
+    .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d))
+    .replace(/ي/g, "ی").replace(/ك/g, "ک").replace(/آ/g, "ا").replace(/[\u200c\s\-_()/]+/g, "")
+    .replace(/ایفون|iphone?|اپل|apple|گوشی/g, "")
+    .replace(/ایکساس/g, "xs").replace(/ایکسار/g, "xr").replace(/ایکس/g, "x").replace(/اسای/g, "se")
+    .replace(/پرو/g, "pro").replace(/مکس|ماکس/g, "max").replace(/پلاس/g, "plus").replace(/مینی/g, "mini")
+    .replace(/ایر/g, "air").replace(/نرمال|معمولی|normal/g, "base");
+}
+/** Does a catalog model match what the user typed? */
+function matchesModel(model, query) {
+  let q = normModel(query);
+  if (!q) return true;
+  const hay = normModel(model.name);
+  if (q.endsWith("base")) return hay === q.slice(0, -4);
+  if (/^(x|xs|xr|se)/.test(q)) return hay.startsWith(q);  // "x" is not the x of "max"
+  return hay.includes(q);
+}
+
 let _meta, _catalog;
 async function getMeta() { return (_meta ??= await API.get("/api/meta")); }
 async function getCatalog() { return (_catalog ??= await API.get("/api/catalog")); }
@@ -100,19 +118,6 @@ async function refreshStatus() {
     return s;
   } catch (e) {
     box.replaceChildren(h("span", { class: "dot err" }), h("span", { class: "txt" }, "سرور در دسترس نیست"));
-  }
-}
-
-/** Run an admin call; on 401 ask for the admin token once and retry. */
-async function withAdmin(fn) {
-  try {
-    return await fn();
-  } catch (e) {
-    if (e.status !== 401) throw e;
-    const token = prompt("توکن مدیریت (POM_ADMIN_TOKEN) را وارد کنید:");
-    if (!token) throw e;
-    localStorage.setItem("pom_admin_token", token);
-    return fn();
   }
 }
 

@@ -1,5 +1,5 @@
 # Production-style stack: PostgreSQL + web (API/panel) + worker (scheduler, every 2h)
-#   cp .env.example .env   # set POM_ADMIN_TOKEN and POSTGRES_PASSWORD
+#   cp .env.example .env   # set POSTGRES_PASSWORD
 #   docker compose up -d --build
 services:
   db:

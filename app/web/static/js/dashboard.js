@@ -2,12 +2,6 @@
 
 const state = { condition: "like_new", variant: "all", q: "", onlyData: true, prices: null };
 
-function matches(model, q) {
-  if (!q) return true;
-  const hay = (model.name + " " + model.name_fa + " " + model.key).toLowerCase().replace(/\s+/g, "");
-  return hay.includes(q.toLowerCase().replace(/\s+/g, ""));
-}
-
 function priceCells(s) {
   const cell = (v, cls) => h("td", { class: "n " + cls }, fmt.mil(v));
   return [
@@ -31,7 +25,7 @@ async function render() {
   }
   const rows = [];
   for (const m of catalog) {
-    if (!matches(m, state.q)) continue;
+    if (!matchesModel(m, state.q)) continue;
     const segs = (bySeg.get(m.key) || []).sort((a, b) => a.storage_gb - b.storage_gb);
     const perStorage = segs.filter((s) => s.storage_gb > 0);
     if (state.onlyData && !perStorage.length) continue;

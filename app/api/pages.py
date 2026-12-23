@@ -35,6 +35,11 @@ def model_page(request: Request, key: str):
     return _render(request, "model.html", "dashboard", model=model)
 
 
+@router.get("/search", response_class=HTMLResponse)
+def search_page(request: Request):
+    return _render(request, "search.html", "search")
+
+
 @router.get("/deals", response_class=HTMLResponse)
 def deals_page(request: Request):
     return _render(request, "deals.html", "deals")

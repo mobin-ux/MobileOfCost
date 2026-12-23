@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}جستجوی گوشی{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>جستجوی گوشی</h1>
+    <p>بین آگهی‌های معتبر و فعال دیوار بگردید. هر گوشی با میانه قیمت بازار خودش (مدل، حافظه، وضعیت و رجیستری) مقایسه می‌شود.</p>
+  </div>
+</div>
+<form class="toolbar" id="form">
+  <input type="search" id="q" class="grow" style="min-width:240px" autofocus autocomplete="off"
+         placeholder="مثلاً: ۱۳ پرومکس ۲۵۶ آبی — یا 15 pro، ایکس ار، se 2020" aria-label="جستجو">
+  <select id="condition" aria-label="وضعیت"><option value="">همه وضعیت‌ها</option><option value="new">نو / آکبند</option><option value="like_new">در حد نو</option><option value="used">کارکرده</option></select>
+  <select id="market" aria-label="رجیستری"><option value="any">رجیستر شده و نشده</option><option value="registered">رجیستر شده</option><option value="unregistered">رجیستر نشده</option></select>
+  <select id="seller" aria-label="فروشنده"><option value="any">همه فروشنده‌ها</option><option value="individual">شخصی</option><option value="shop">فروشگاه</option></select>
+  <input type="number" id="price-max" min="0" step="5" style="width:150px" placeholder="تا قیمت (میلیون)" aria-label="حداکثر قیمت به میلیون تومان">
+  <input type="number" id="battery-min" min="50" max="100" style="width:130px" placeholder="باتری از (٪)" aria-label="حداقل سلامت باتری">
+  <select id="sort" aria-label="مرتب‌سازی"><option value="deal">به‌صرفه‌ترین</option><option value="price">ارزان‌ترین</option><option value="newest">جدیدترین</option><option value="battery">بهترین باتری</option></select>
+</form>
+<p class="small muted" id="info"></p>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>مدل</th><th>حافظه</th><th>قیمت (تومان)</th><th>نسبت به بازار</th><th>وضعیت</th><th>باتری</th><th>رنگ</th><th>رجیستر</th><th>محله</th><th>انتشار</th><th>آگهی</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="11" class="skeleton">در حال بارگذاری…</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/search.js?v={{ version }}"></script>{% endblock %}

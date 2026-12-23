@@ -23,6 +23,7 @@ EXCLUDE_REASONS = {
     "price_out_of_range": "خارج از بازه قیمت تنظیم‌شده",
     "removed": "آگهی حذف شده",
     "unknown_model": "مدل ناشناخته",
+    "out_of_range_model": "خارج از محدوده (قدیمی‌تر از X یا غیر آیفون)",
     "no_price": "بدون قیمت / توافقی",
     "price_invalid": "قیمت غیرواقعی",
     "buyer_ad": "آگهی خریدار",

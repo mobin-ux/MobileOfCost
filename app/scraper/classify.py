@@ -14,6 +14,7 @@ from app.pricing.config import PricingConfig
 from app.textnorm import first_int, normalize, parse_price
 
 # Divar structured field titles (normalized)
+F_MODEL = normalize("برند و مدل")
 F_STATUS = normalize("وضعیت")
 F_STORAGE = normalize("حافظهٔ داخلی")
 F_RAM = normalize("مقدار رم")
@@ -48,6 +49,7 @@ class RawListing:
 
 @dataclass
 class Classification:
+    model_key: str | None = None  # the model this ad is really about (see resolve_model)
     price: int | None = None
     storage_gb: int | None = None
     ram_gb: int | None = None
@@ -76,14 +78,41 @@ class Classification:
 
 _UNIT_AFTER = r"(?!\s*(?:ماه|روز|سال|ساعت|میلیون|میلیارد|ملیون|تومن|تومان|درصد|%|گیگ|گیگابایت|gb|g\b|ترا|tb|سایکل|عدد|نفر|دقیقه|بار))"
 _VARIANT = (
-    r"(?P<var>pro\s*max|promax|pro|plus|mini|normal|air|"
-    r"پرو\s*(?:مکس|ماکس|مکث|مگس|مکص)|پرو|پلاس|مینی|نرمال|معمولی|ایر|مکس|max|pm|e(?![a-z])|\+)?"
+    r"(?P<var>pro[\s\-_/]*max|pro|plus|mini|normal|air|"
+    r"پرو[\s\-_/]*(?:مکس|ماکس|مکث|مگس|مکص)|پرو|پلاس|مینی|نرمال|معمولی|ایر|مکس|ماکس|max|pm(?![a-z])"
+    r"|e(?![a-z]|\s*-?\s*sim)|\+)?"
 )
-_NUM_RE = re.compile(r"(?<![\d.,/:])(1[1-8])(?![\d.,/:])" + _UNIT_AFTER + r"\s*" + _VARIANT)
+# «iphone13/bat78» and «13/128» are model 13; «13/5», «1.13» and «13:30» are not
+_NUM_RE = re.compile(
+    r"(?<![\d.,/:])(1[1-8])(?!\d|[.,:]\d|/\d{1,2}(?!\d))" + _UNIT_AFTER + r"[\s\-_]*" + _VARIANT
+)
+# iPhones older than the X: recognised so they are not mistaken for a tracked model
+_OLD_RE = re.compile(
+    r"(?:iphone?|ایفون)\s*(?:مدل\s*)?([4-8])(?!\d|[.,/:]\d|\s*(?:ماه|عدد|میلیون|تومن))"
+    r"|(?<![a-z0-9])([4-8])\s*(?:s(?![a-z])|plus|پلاس|اس\s*پلاس)|ایفون\s*سون|(?<![a-z])se\s*2016|2016\s*se(?![a-z])"
+)
+_WORD_NUMBERS = [
+    (re.compile(rf"(?<!\w)(?:{words})(?!\w)"), num)
+    for words, num in (
+        ("یازده", "11"),
+        ("دوازده", "12"),
+        ("سیزده", "13"),
+        ("چهارده", "14"),
+        ("پانزده|پونزده", "15"),
+        ("شانزده|شونزده", "16"),
+        ("هفده|هیفده", "17"),
+        ("هجده|هیجده|هژده", "18"),
+    )
+]
 _X_RE = re.compile(
-    r"(?<![a-z0-9])(?P<x>xs\s*max|xsmax|xs|xr|x)(?![a-z0-9])|(?P<xfa>ایکس\s*اس\s*مکس|ایکس\s*اس|ایکس\s*ار|ایکس)"
+    r"(?<![a-z0-9])(?P<x>xs?\s*max|xs|xr|x)(?![a-z0-9])"
+    r"|(?<=\d)(?P<x2>xs?\s*max|xs|xr)(?![a-z0-9])"  # «64xr»
+    r"|(?P<xfa>ایکس\s*(?:اس\s*)?(?:مکس|ماکس)|ایکس\s*اس|ایکس\s*ار|ایکس)"
 )
-_SE_RE = re.compile(r"(?<![a-z0-9])se\s*(?P<gen>2020|2022|2|3)?(?![a-z0-9])|\bاس\s*ای\b")
+_SE_RE = re.compile(
+    r"(?<![a-z])se[\s\-_()]*(?P<gen>2020|2022|2|3)?(?![a-z0-9])"
+    r"|(?<!\w)اس\s*ای[\s\-_()]*(?P<genfa>2020|2022|2|3)?(?!\w)"
+)
 _AIR_RE = re.compile(r"(?:iphone|ایفون)\s*(?:air|ایر)(?![a-z])|(?<![a-z])air(?![a-z])|\bایر\b")
 
 _VAR_MAP = {
@@ -91,6 +120,7 @@ _VAR_MAP = {
     "pm": "pro_max",
     "max": "pro_max",
     "مکس": "pro_max",
+    "ماکس": "pro_max",
     "پرومکس": "pro_max",
     "پروماکس": "pro_max",
     "pro": "pro",
@@ -112,10 +142,13 @@ _VAR_MAP = {
 def _variant_token(raw: str | None) -> str | None:
     if not raw:
         return None
-    compact = re.sub(r"\s+", "", raw)
+    compact = re.sub(r"[\s\-_/]+", "", raw)
     if compact in ("promax", "پرومکس", "پروماکس", "پرومکث", "پرومگس", "پرومکص"):
         return "pro_max"
     return _VAR_MAP.get(compact)
+
+
+OLD_MODEL = "old"  # pseudo number for iPhone 4–8 / SE 2016
 
 
 def detect_models(title_norm: str) -> list[tuple[str, str | None]]:
@@ -124,6 +157,11 @@ def detect_models(title_norm: str) -> list[tuple[str, str | None]]:
     variant None = unspecified, "base" = explicitly the base model.
     """
     found: list[tuple[str, str | None]] = []
+    for pattern, number in _WORD_NUMBERS:
+        title_norm = pattern.sub(number, title_norm)
+    if _OLD_RE.search(title_norm):
+        found.append((OLD_MODEL, None))
+        title_norm = _OLD_RE.sub(" ", title_norm)
     for m in _NUM_RE.finditer(title_norm):
         var = _variant_token(m.group("var"))
         if var == "air":
@@ -131,13 +169,17 @@ def detect_models(title_norm: str) -> list[tuple[str, str | None]]:
         else:
             found.append((m.group(1), var))
     for m in _X_RE.finditer(title_norm):
-        raw = re.sub(r"\s+", "", m.group("x") or m.group("xfa"))
+        raw = re.sub(r"\s+", "", m.group("x") or m.group("x2") or m.group("xfa"))
         mapping = {
             "xsmax": ("xs", "max"),
+            "xmax": ("xs", "max"),
             "xs": ("xs", None),
             "xr": ("xr", None),
             "x": ("x", None),
             "ایکساسمکس": ("xs", "max"),
+            "ایکساسماکس": ("xs", "max"),
+            "ایکسمکس": ("xs", "max"),
+            "ایکسماکس": ("xs", "max"),
             "ایکساس": ("xs", None),
             "ایکسار": ("xr", None),
             "ایکس": ("x", None),
@@ -145,11 +187,20 @@ def detect_models(title_norm: str) -> list[tuple[str, str | None]]:
         if raw in mapping:
             found.append(mapping[raw])
     for m in _SE_RE.finditer(title_norm):
-        gen = m.groupdict().get("gen")
+        gen = m.group("gen") or m.group("genfa")
         found.append(("se", {"2": "2020", "2020": "2020", "3": "2022", "2022": "2022"}.get(gen or "")))
     if _AIR_RE.search(title_norm) and not any(n == "air" for n, _ in found):
         found.append(("air", None))
     return found
+
+
+def strip_model_text(title_norm: str) -> str:
+    """The text without its model names (what is left of a search query: colour, part number, ...)."""
+    for pattern, _ in _WORD_NUMBERS:
+        title_norm = pattern.sub(" ", title_norm)
+    for pattern in (_OLD_RE, _NUM_RE, _X_RE, _SE_RE, _AIR_RE):
+        title_norm = pattern.sub(" ", title_norm)
+    return title_norm
 
 
 def is_compatible(det: tuple[str, str | None], model: PhoneModel) -> bool:
@@ -163,6 +214,75 @@ def is_compatible(det: tuple[str, str | None], model: PhoneModel) -> bool:
     if model.number == "xs" and variant == "pro_max":
         variant = "max"
     return variant == model.variant
+
+
+_EXCHANGE_CLAUSE = re.compile(
+    r"(?<!\w)(?:قابل\s*)?(?:معاوضه|تعویض|تاخت|عوض)(?!\w)(?:\s+(?!با\s|به\s)\S+){0,3}?\s+(?:با|به)\s.*"
+)
+_MODEL_CONTEXT = re.compile(r"(?:iphone?|ایفون|اپل|apple|مدل|model)\W{0,4}")
+
+
+def strip_exchange(text: str) -> str:
+    """Drop «معاوضه با ...» tails: models named there are what the seller wants, not what they sell."""
+    return "\n".join(_EXCHANGE_CLAUSE.sub(" ", line) for line in text.split("\n"))
+
+
+def _described_models(desc_norm: str) -> list[tuple[str, str | None]]:
+    """Models named right after «ایفون / iphone / مدل» in the description (free text is full of numbers)."""
+    found: list[tuple[str, str | None]] = []
+    text = strip_exchange(desc_norm)
+    for m in _MODEL_CONTEXT.finditer(text):
+        window = text[m.start() : m.end() + 14].split("\n", 1)[0]
+        dets = detect_models(window)
+        if dets and dets[0] not in found:
+            found.append(dets[0])
+    return found
+
+
+def resolve_model(
+    title: str, desc: str, brand_field: str | None, fallback: PhoneModel | None, catalog: Catalog
+) -> tuple[PhoneModel | None, str | None]:
+    """Decide which phone an ad really sells → (model, exclude_reason).
+
+    Divar pads thin result pages with neighbouring models and sellers often pick the wrong category, so the
+    page an ad was found on proves nothing. Trust order: the title, then Divar's «برند و مدل» field, then the
+    description, and only then the search page (``fallback``).
+    """
+    brand = catalog.by_brand_field(brand_field)
+    base = brand if brand_field else fallback
+    own = strip_exchange(title)
+    dets = detect_models(own)
+    if not dets and own != title and (detect_models(title) or len(own.strip()) < 4):
+        return base, "exchange_only"  # the title only names the phone they want
+    if not dets:
+        described = _described_models(desc)
+        numbers = {n for n, _ in described}
+        if base is not None and (not described or any(is_compatible(d, base) for d in described)):
+            return base, None
+        if len(numbers) != 1:
+            return base, "model_mismatch" if base is not None else "out_of_range_model"
+        dets = described
+    numbers = {n for n, _ in dets}
+    if numbers == {OLD_MODEL}:
+        return None, "out_of_range_model"
+    if len(numbers) > 1:
+        return base, "multi_model"
+    if base is not None and any(is_compatible(d, base) for d in dets):
+        return base, None
+
+    # the category is wrong (or missing): find the model the text names
+    number = next(iter(numbers))
+    variants = {v for _, v in dets if v is not None}
+    if not variants:
+        variants = {v for n, v in _described_models(desc) if n == number and v is not None}
+    candidates = [
+        m
+        for m in catalog.models
+        if m.number == number and all(is_compatible((number, v), m) for v in variants)
+    ]
+    if len(candidates) == 1:
+        return candidates[0], None
+    return base, "model_mismatch"
 
 
 # ───────────────────────────── field parsers ─────────────────────────────
@@ -359,6 +479,12 @@ def _contains_any(text: str, words: list[str]) -> bool:
     return any(w and w in text for w in words)
 
 
+# a genuine phone with a copy *screen* is not a copy phone (→ flag screen_replaced)
+_COPY_PART = re.compile(
+    r"(?:صفحه(?:\s*نمایش)?|ال\s*سی\s*دی|السیدی|lcd|تاچ|باتری|باطری)\s*(?:ش\s*)?(?:های\s*|فول\s*)?کپی"
+)
+
+
 def is_fake_price(price: int) -> bool:
     digits = str(price)
     significant = digits.rstrip("0")
@@ -376,18 +502,25 @@ def _status_grade(value: str | None) -> str | None:
 # ───────────────────────────── main entry ─────────────────────────────
 
 
-def classify(raw: RawListing, model: PhoneModel, catalog: Catalog, cfg: PricingConfig) -> Classification:
+def classify(
+    raw: RawListing, model: PhoneModel | None, catalog: Catalog, cfg: PricingConfig
+) -> Classification:
+    """``model`` is only a hint (the search page the ad came from); the result carries the real one."""
     attrs = {normalize(k): v for k, v in (raw.attrs or {}).items()}
     title = normalize(raw.title)
     desc = normalize(raw.description)
     text = f"{title}\n{desc}"
     c = Classification()
+    model, model_reason = resolve_model(title, desc, attrs.get(F_MODEL), model, catalog)
+    c.model_key = model.key if model else None
 
     # ── price ──
     c.price = parse_price(attrs.get(F_PRICE)) or parse_price(raw.price_text)
 
     # ── specs ──
-    c.storage_gb = parse_storage_value(attrs.get(F_STORAGE)) or parse_storage_text(text, model.storages)
+    c.storage_gb = parse_storage_value(attrs.get(F_STORAGE)) or parse_storage_text(
+        text, model.storages if model else ()
+    )
     c.ram_gb = parse_storage_value(attrs.get(F_RAM))
     c.color = attrs.get(F_COLOR)
     c.sim_count = first_int(attrs.get(F_SIM)) or (2 if _DUAL_SIM_RE.search(text) else None)
@@ -444,7 +577,7 @@ def classify(raw: RawListing, model: PhoneModel, catalog: Catalog, cfg: PricingC
         flags.append("back_cracked")
     c.flags = sorted(set(flags))
 
-    c.exclude_reason = _exclude_reason(c, raw, title, text, model, catalog, cfg)
+    c.exclude_reason = _exclude_reason(c, raw, title, text, model, model_reason, cfg)
     c.included = c.exclude_reason is None
     return c
 
@@ -454,8 +587,8 @@ def _exclude_reason(
     raw: RawListing,
     title: str,
     text: str,
-    model: PhoneModel,
-    catalog: Catalog,
+    model: PhoneModel | None,
+    model_reason: str | None,
     cfg: PricingConfig,
 ) -> str | None:
     f = cfg.filters
@@ -466,15 +599,24 @@ def _exclude_reason(
         return "price_invalid"
     if f.exclude_buyer_ads and _contains_any(title, cfg.kw("buyer_ad")):
         return "buyer_ad"
-    detections = detect_models(title)
-    numbers = {n for n, _ in detections}
-    if f.exclude_multi_model and (len(numbers) >= 2 or _contains_any(title, cfg.kw("multi_model"))):
+    if model is None:
+        return model_reason or "unknown_model"
+    if f.exclude_multi_model and (
+        model_reason == "multi_model"
+        or _contains_any(title, cfg.kw("multi_model"))
+        # «جشنواره» / «فروشگاه» are fine when the title still names one phone
+        or (_contains_any(title, cfg.kw("multi_model_weak")) and not detect_models(title))
+    ):
         return "multi_model"
-    if f.exclude_model_mismatch and detections and not any(is_compatible(d, model) for d in detections):
-        return "model_mismatch"
+    if model_reason == "exchange_only" and f.exclude_exchange_only:
+        return model_reason
+    if model_reason == "model_mismatch" and f.exclude_model_mismatch:
+        return model_reason
     if f.exclude_installment and c.installment:
         return "installment"
-    if f.exclude_non_original and (c.is_original is False or _contains_any(text, cfg.kw("non_original"))):
+    if f.exclude_non_original and (
+        c.is_original is False or _contains_any(_COPY_PART.sub(" ", text), cfg.kw("non_original"))
+    ):
         return "non_original"
     if f.exclude_parts and (
         any(title.startswith(p) for p in cfg.kw("parts_title_prefix"))

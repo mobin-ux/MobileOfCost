@@ -13,12 +13,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import __version__, jobs, labels, queries
-from app.api.deps import require_admin
 from app.calculator.engine import EvaluateRequest, EvaluateResult, evaluate, get_calculator_config
 from app.catalog import get_catalog
 from app.db import get_db
-from app.filters import AdFilters, default_filters, load_filters, save_filters
-from app.models import Listing, PriceSnapshot, ScrapeRun, utcnow
+from app.filters import SETTINGS_KEY, AdFilters, default_filters, load_filters, save_filters
+from app.models import AppSetting, Listing, PriceSnapshot, ScrapeRun, utcnow
 from app.pricing.config import get_pricing_config
 from app.scheduler import next_run_time
 from app.settings import get_settings
@@ -130,7 +129,6 @@ def meta(db: Session = Depends(get_db)):
         "cities": settings.city_id_list,
         "city_names": [labels.CITIES.get(c, c) for c in settings.city_id_list],
         "filters": load_filters(db, get_pricing_config()).model_dump(),
-        "admin_protected": bool(settings.admin_token),
         "variants": get_pricing_config().variants,
     }
 
@@ -290,6 +288,46 @@ def listings(
     return {"total": total, "items": [listing_dict(l) for l in rows]}
 
 
+@router.get("/search", tags=["listings"])
+def search_phones(
+    q: str = Query("", max_length=120, description="free text, e.g. «۱۳ پرومکس ۲۵۶ آبی»"),
+    storage: int | None = None,
+    condition: Literal["new", "like_new", "used"] | None = None,
+    market: Literal["registered", "unregistered", "any"] = "any",
+    seller: Literal["individual", "shop", "any"] = "any",
+    price_min: int | None = Query(None, ge=0),
+    price_max: int | None = Query(None, ge=0),
+    battery_min: int | None = Query(None, ge=0, le=100),
+    sort: Literal["deal", "price", "newest", "battery"] = "deal",
+    limit: int = Query(200, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """Search the phones on sale right now; every hit is compared with its own market's median price."""
+    parsed = queries.parse_phone_query(q, get_catalog())
+    hits = queries.search_phones(
+        db,
+        get_settings().stats_window_hours,
+        parsed,
+        storage=storage,
+        condition=condition,
+        market=market,
+        seller=seller,
+        price_min=price_min,
+        price_max=price_max,
+        battery_min=battery_min,
+        sort=sort,
+    )
+    return {
+        "total": len(hits),
+        "understood": {"models": parsed.model_keys, "storage_gb": parsed.storage_gb, "words": parsed.words},
+        "items": [
+            listing_dict(l)
+            | {"market_median": median, "diff": round(l.price / median - 1, 4) if median else None}
+            for l, median in hits[:limit]
+        ],
+    }
+
+
 @router.get("/listings/summary", tags=["listings"])
 def listings_summary(db: Session = Depends(get_db)):
     latest = db.scalar(select(func.max(Listing.last_seen_at)))
@@ -375,10 +413,15 @@ def trigger_run(db: Session = Depends(get_db)):
 def get_filters(db: Session = Depends(get_db)):
     """Ad scope: max ad age (days) and price ranges — global and per model (toman)."""
     cfg = get_pricing_config()
-    return {"filters": load_filters(db, cfg).model_dump(), "defaults": default_filters(cfg).model_dump()}
+    row = db.get(AppSetting, SETTINGS_KEY)
+    return {
+        "filters": load_filters(db, cfg).model_dump(),
+        "defaults": default_filters(cfg).model_dump(),
+        "updated_at": _iso(row.updated_at) if row else None,
+    }
 
 
-@router.put("/settings/filters", tags=["settings"], dependencies=[Depends(require_admin)])
+@router.put("/settings/filters", tags=["settings"])
 def put_filters(body: AdFilters, db: Session = Depends(get_db)):
     catalog = get_catalog()
     unknown = [k for k in body.model_prices if catalog.get(k) is None]

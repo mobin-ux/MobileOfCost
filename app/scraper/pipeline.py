@@ -15,13 +15,15 @@ from app.db import session_scope
 from app.filters import AdFilters
 from app.models import Listing, PriceObservation
 from app.pricing.config import PricingConfig
-from app.scraper.classify import RawListing, classify
+from app.scraper.classify import OLD_MODEL, RawListing, classify, detect_models
 from app.scraper.client import DivarClient, DivarError, PostGone
 from app.scraper.extract import SearchItem, parse_post_detail, parse_search_page
 from app.settings import Settings
-from app.textnorm import parse_price
+from app.textnorm import normalize, parse_price
 
 log = logging.getLogger(__name__)
+
+UNKNOWN_MODEL = "unknown"
 
 
 @dataclass
@@ -36,15 +38,22 @@ class ScrapeStats:
 
 
 async def crawl_model(
-    client: DivarClient, city_id: str, model: PhoneModel, max_pages: int, cutoff: datetime | None = None
-) -> tuple[PhoneModel, str, list[SearchItem], int]:
-    """Page through a model's newest ads. With ``cutoff``, skip older ads and stop as soon as a whole
+    client: DivarClient,
+    city_id: str,
+    model: PhoneModel | str,
+    max_pages: int,
+    cutoff: datetime | None = None,
+) -> tuple[PhoneModel | str, str, list[SearchItem], int]:
+    """Page through the newest ads of a model, or of a free-text query when ``model`` is a string. With ``cutoff``, skip older ads and stop as soon as a whole
     page is older (Divar lists newest first), which keeps each run short."""
     items: dict[str, SearchItem] = {}
     pagination: dict | None = None
     requests = 0
     for _ in range(max_pages):
-        data = await client.search(city_id, model.divar_slug or "", pagination)
+        if isinstance(model, str):
+            data = await client.search(city_id, None, pagination, query=model)
+        else:
+            data = await client.search(city_id, model.divar_slug, pagination)
         requests += 1
         page = parse_search_page(data)
         fresh = [it for it in page.items if cutoff is None or it.sort_date is None or it.sort_date >= cutoff]
@@ -57,8 +66,9 @@ async def crawl_model(
 
 
 def upsert_search_items(
-    session: Session, model: PhoneModel, city_id: str, items: list[SearchItem], now: datetime
+    session: Session, model: PhoneModel | None, city_id: str, items: list[SearchItem], now: datetime
 ) -> int:
+    """``model`` is where the ad was found — only a first guess until its details are classified."""
     if not items:
         return 0
     tokens = [i.token for i in items]
@@ -71,7 +81,7 @@ def upsert_search_items(
             listing = Listing(
                 token=it.token,
                 city_id=city_id,
-                model_key=model.key,
+                model_key=model.key if model else UNKNOWN_MODEL,
                 first_seen_at=now,
                 exclude_reason="pending_detail",
                 included=False,
@@ -84,7 +94,6 @@ def upsert_search_items(
             session.add(PriceObservation(token=it.token, price=price, observed_at=now))
             listing.price = price
             listing.price_changed_at = now
-        listing.model_key = model.key
         listing.title = it.title[:300]
         listing.price_text = it.price_text
         listing.search_condition = it.condition_text
@@ -136,6 +145,18 @@ async def fetch_details(client: DivarClient, tokens: list[str], now: datetime, s
         log.info("details: %d/%d fetched", min(i + batch, len(tokens)), len(tokens))
 
 
+def relevant_broad_items(items: list[SearchItem], seen: set[str]) -> list[SearchItem]:
+    """Ads only the text search found, minus those whose title is clearly an older iPhone."""
+    out = []
+    for it in items:
+        if it.token in seen:
+            continue
+        numbers = {n for n, _ in detect_models(normalize(it.title))}
+        if numbers != {OLD_MODEL}:
+            out.append(it)
+    return out
+
+
 def classify_listing(
     listing: Listing,
     catalog: Catalog,
@@ -144,10 +165,6 @@ def classify_listing(
     now: datetime | None = None,
     city_ids: list[str] | None = None,
 ) -> None:
-    model = catalog.get(listing.model_key)
-    if model is None:
-        listing.included, listing.exclude_reason = False, "unknown_model"
-        return
     if listing.removed:
         listing.included, listing.exclude_reason = False, "removed"
         return
@@ -162,7 +179,8 @@ def classify_listing(
         search_condition=listing.search_condition,
         is_shop=listing.is_shop,
     )
-    c = classify(raw, model, catalog, cfg)
+    c = classify(raw, catalog.get(listing.model_key), catalog, cfg)
+    listing.model_key = c.model_key or UNKNOWN_MODEL
     for name in (
         "price",
         "storage_gb",
@@ -246,36 +264,44 @@ async def scrape(
     models = [m for m in catalog.tracked() if not only_models or m.key in only_models]
     async with DivarClient(settings, transport=transport) as client:
         # ── phase 1: search result pages ──
-        tasks = [
-            crawl_model(client, city, m, settings.max_pages_per_model, cutoff)
-            for city in settings.city_id_list
-            for m in models
-        ]
-        pairs = [(city, m) for city in settings.city_id_list for m in models]
-        results = list(await asyncio.gather(*tasks, return_exceptions=True))
+        # every model's own category, then (full runs only) the text search as a safety net
+        targets: list[PhoneModel | str] = [*models, *([] if only_models else settings.broad_query_list)]
+        pairs = [(city, t) for city in settings.city_id_list for t in targets]
+
+        def crawl(city: str, target: PhoneModel | str):
+            pages = settings.max_pages_broad if isinstance(target, str) else settings.max_pages_per_model
+            return crawl_model(client, city, target, pages, cutoff)
+
+        results = list(await asyncio.gather(*(crawl(c, t) for c, t in pairs), return_exceptions=True))
         # second pass for transient failures (network blips, throttling), one model at a time
         failed = [i for i, r in enumerate(results) if isinstance(r, BaseException)]
         if failed:
             log.warning("search: retrying %d failed models", len(failed))
             await asyncio.sleep(15)
             for i in failed:
-                city, m = pairs[i]
                 try:
-                    results[i] = await crawl_model(client, city, m, settings.max_pages_per_model, cutoff)
+                    results[i] = await crawl(*pairs[i])
                 except Exception as exc:  # noqa: BLE001
                     results[i] = exc
+        seen: set[str] = set()
         with session_scope() as session:
-            for (city, m), res in zip(pairs, results, strict=True):
+            for (city, target), res in zip(pairs, results, strict=True):
+                name = target if isinstance(target, str) else target.key
                 if isinstance(res, BaseException):
                     stats.errors += 1
-                    stats.error_messages.append(f"{m.key}: {str(res)[:160]}")
-                    log.error("search failed for %s: %s", m.key, res)
+                    stats.error_messages.append(f"{name}: {str(res)[:160]}")
+                    log.error("search failed for %s: %s", name, res)
                     continue
-                model, city, items, requests = res
+                _, city, items, requests = res
+                if isinstance(target, str):
+                    items = relevant_broad_items(items, seen)
                 stats.search_requests += requests
-                stats.listings_seen += len(items)
+                stats.listings_seen += sum(1 for it in items if it.token not in seen)
+                model = None if isinstance(target, str) else target
                 stats.listings_new += upsert_search_items(session, model, city, items, now)
-                log.info("search %-22s city=%s ads=%d pages=%d", model.key, city, len(items), requests)
+                session.flush()  # the same ad may come back from the next target
+                seen.update(it.token for it in items)
+                log.info("search %-22s city=%s ads=%d pages=%d", name, city, len(items), requests)
 
         # ── phase 2: details of new ads ──
         with session_scope() as session:

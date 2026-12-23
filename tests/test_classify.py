@@ -124,7 +124,7 @@ def test_classify_valid(catalog, pcfg):
         ("ایفون ۱۶ پرو مکس های کپی", "", {}, "non_original"),
         ("ایفون ۱۶ پرو مکس", "", {"اصالت برند": "غیر اصل"}, "non_original"),
         ("IPhone /pro/Prmax 17 16 15 14 13", "", {}, "multi_model"),
-        ("Iphone 16 normal", "", {}, "model_mismatch"),
+        ("Iphone 14 / 15", "", {}, "multi_model"),
         ("ایفون ۱۶ پرو مکس", "فیس آیدی ندارد", {}, "defect"),
         ("ایفون ۱۶ پرو مکس", "", {"وضعیت صفحه‌نمایش": "ترک خورده یا شکسته"}, "defect"),
         ("ایفون ۱۶ پرو مکس", "", {"وضعیت": "نیاز به تعمیر"}, "needs_repair"),

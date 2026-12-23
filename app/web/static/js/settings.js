@@ -19,7 +19,7 @@ function fill(f, catalog, medians) {
   $("age").value = f.max_age_days;
   $("pmin").value = toMil(f.price.min);
   $("pmax").value = toMil(f.price.max);
-  const rows = catalog.filter((m) => m.divar_slug).map((m) => {
+  const rows = catalog.filter((m) => m.tracked).map((m) => {
     const r = f.model_prices[m.key] || {};
     const min = h("input", { type: "number", min: 0, step: 1, value: toMil(r.min), "data-key": m.key, "data-k": "min", placeholder: "—" });
     const max = h("input", { type: "number", min: 0, step: 1, value: toMil(r.max), "data-key": m.key, "data-k": "max", placeholder: "—" });
@@ -56,7 +56,7 @@ async function save() {
   const body = collect();
   if (!(body.max_age_days > 0)) return toast("سن آگهی باید بیشتر از صفر باشد", true);
   try {
-    const res = await withAdmin(() => API.put("/api/settings/filters", body));
+    const res = await API.put("/api/settings/filters", body);
     toast(res.recomputing ? "ذخیره شد — قیمت‌ها در حال محاسبه مجدد است." : "ذخیره شد — در پایان بروزرسانی جاری اعمال می‌شود.");
     refreshStatus();
   } catch (e) {
@@ -69,6 +69,7 @@ async function init() {
     API.get("/api/settings/filters"), getCatalog(), getMeta(), API.get("/api/prices").catch(() => ({ items: [] })),
   ]);
   defaults = data.defaults;
+  $("changed").textContent = data.updated_at ? `آخرین تغییر تنظیمات: ${fmt.date(data.updated_at)}` : "تنظیمات روی حالت پیش‌فرض است.";
   $("city").value = meta.city_names.join("، ");
   const medians = new Map();
   // reference: median of the biggest registered-market group per model

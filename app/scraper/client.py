@@ -160,19 +160,20 @@ class DivarClient:
         return min(60.0, 2.0 * (2**attempt)) + random.uniform(0, 1.5)
 
     async def search(
-        self, city_id: str, brand_model: str, pagination_data: dict | None = None
+        self,
+        city_id: str,
+        brand_model: str | None = None,
+        pagination_data: dict | None = None,
+        query: str | None = None,
     ) -> dict[str, Any]:
-        body: dict[str, Any] = {
-            "city_ids": [city_id],
-            "search_data": {
-                "form_data": {
-                    "data": {
-                        "category": {"str": {"value": "mobile-phones"}},
-                        "brand_model": {"repeated_string": {"value": [brand_model]}},
-                    }
-                }
-            },
-        }
+        """One result page of the phone category, by Divar model slug and/or free text."""
+        data: dict[str, Any] = {"category": {"str": {"value": "mobile-phones"}}}
+        if brand_model:
+            data["brand_model"] = {"repeated_string": {"value": [brand_model]}}
+        search_data: dict[str, Any] = {"form_data": {"data": data}}
+        if query:
+            search_data["query"] = query
+        body: dict[str, Any] = {"city_ids": [city_id], "search_data": search_data}
         if pagination_data:
             body["pagination_data"] = pagination_data
         return await self._request("POST", SEARCH_PATH, json=body)

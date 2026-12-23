@@ -24,8 +24,6 @@ async def lifespan(_app: FastAPI):
     settings = get_settings()
     init_db()
     jobs.recover_interrupted_runs()
-    if settings.is_production and not settings.admin_token:
-        log.warning("POM_ADMIN_TOKEN is not set: the manual-refresh endpoint is unprotected!")
     if settings.scheduler_enabled:
         start_scheduler(settings)
     yield
